@@ -1,0 +1,124 @@
+"""blocks.parse_block — the inverse of render.py. Pure round-trip tests, no DB."""
+import unittest
+
+from kovault_mcp import blocks as bl
+from kovault_mcp import render as rnd
+
+TID = "11111111-1111-1111-1111-111111111111"
+PID = "22222222-2222-2222-2222-222222222222"
+HID = "33333333-3333-3333-3333-333333333333"
+
+
+class TestRoundTrip(unittest.TestCase):
+    def test_task_round_trip(self):
+        row = {"title": "Do X: now", "id": TID, "description": "desc",
+               "created_at": None, "updated_at": None, "status": "todo",
+               "priority": "high", "scope": "hours", "deadline": None,
+               "responsible": ["user1", "user2"]}
+        p = bl.parse_block(rnd.render_task(row, blockers=[], links=[]))
+        self.assertEqual((p["kind"], p["table"], p["id"]), ("task", "tasks", TID))
+        self.assertEqual(p["fields"], {
+            "title": "Do X: now", "description": "desc", "status": "todo",
+            "priority": "high", "scope": "hours", "deadline": None,
+            "responsible": ["user1", "user2"]})
+        # read-only/computed keys never become writable fields
+        for k in ("created", "updated", "blockers", "related", "id", "type"):
+            self.assertNotIn(k, p["fields"])
+
+    def test_decision_round_trip_at_by_mapping(self):
+        row = {"title": "Pick B", "id": TID, "description": "why",
+               "created_at": None, "updated_at": None,
+               "decided_at": None, "decided_by": "user1"}
+        p = bl.parse_block(rnd.render_decision(row, links=[]))
+        self.assertEqual(p["kind"], "decision")
+        self.assertEqual(p["fields"], {"title": "Pick B", "description": "why",
+                                       "decided_at": None, "decided_by": "user1"})
+
+    def test_source_round_trip_sourcetype_and_summary(self):
+        row = {"type": "website", "title": "Docs", "reference": "http://x/y",
+               "id": TID, "summary": "a ref", "created_at": None, "updated_at": None,
+               "sha256": None}
+        p = bl.parse_block(rnd.render_source(row, referenced_by=[]))
+        self.assertEqual(p["kind"], "source")
+        # sourcetype -> type column, description -> summary column
+        self.assertEqual(p["fields"]["type"], "website")
+        self.assertEqual(p["fields"]["summary"], "a ref")
+        self.assertEqual(p["fields"]["reference"], "http://x/y")
+
+    def test_group_round_trip_grouptype(self):
+        row = {"type": "project", "name": "Kovault", "id": TID,
+               "description": "the vault", "participants": ["user1"]}
+        p = bl.parse_block(rnd.render_group(row, members=[("task", TID, "x")]))
+        self.assertEqual(p["kind"], "group")
+        self.assertEqual(p["fields"]["type"], "project")
+        self.assertEqual(p["fields"]["name"], "Kovault")
+        self.assertEqual(p["fields"]["participants"], ["user1"])
+        # members roster is read-only on write
+        self.assertNotIn("members", p["fields"])
+
+    def test_page_detected_by_exclusion(self):
+        page = {"type": "note", "title": "Home", "id": PID, "summary": "hub",
+                "created_at": None, "updated_at": None, "freshness": "hot",
+                "contributors": ["user1"]}
+        headers = [{"title": "Intro", "body": "hello", "page_id": PID, "index": 0}]
+        p = bl.parse_block(rnd.render_page(page, headers))
+        self.assertEqual(p["kind"], "page")
+        self.assertEqual(p["fields"]["type"], "note")       # page type preserved
+        self.assertEqual(p["fields"]["summary"], "hub")     # description -> summary
+        self.assertEqual(p["fields"]["freshness"], "hot")
+        self.assertNotIn("contributors", p["fields"])       # read-only
+
+
+class TestHeaderBlock(unittest.TestCase):
+    def test_header_body_keeps_horizontal_rules(self):
+        text = (
+            "---\n"
+            "type: header\n"
+            f"id: {HID}\n"
+            f"page_id: {PID}\n"
+            "index: 2\n"
+            "title: Intro\n"
+            "blurb: the intro\n"
+            "---\n"
+            "Body line 1\n\n---\n\nAfter a rule")
+        p = bl.parse_block(text)
+        self.assertEqual((p["kind"], p["id"]), ("header", HID))
+        self.assertEqual(p["fields"]["page_id"], PID)
+        self.assertEqual(p["fields"]["index"], "2")
+        self.assertEqual(p["fields"]["title"], "Intro")
+        self.assertIn("---", p["fields"]["body"])           # a --- inside the body survives
+        self.assertIn("After a rule", p["fields"]["body"])
+
+
+class TestClassifyAndValues(unittest.TestCase):
+    def test_type_variants(self):
+        self.assertEqual(bl.classify({"type": "task"}), "task")
+        self.assertEqual(bl.classify({"type": "report"}), "page")   # not a marker -> page
+        self.assertEqual(bl.classify({"type": ""}), "page")
+        self.assertEqual(bl.classify({}), "page")
+
+    def test_empty_value_becomes_none(self):
+        p = bl.parse_block(f"---\ntype: task\nid: {TID}\ntitle: \nstatus: todo\n---")
+        self.assertIsNone(p["fields"]["title"])             # present-but-empty -> None (clear)
+        self.assertEqual(p["fields"]["status"], "todo")
+
+    def test_quoted_value_with_colon_and_escapes(self):
+        self.assertEqual(bl._unquote(r'"a: b"'), "a: b")
+        self.assertEqual(bl._unquote(r'"line1\nline2"'), "line1\nline2")
+        self.assertEqual(bl._unquote(r'"a \"q\" b"'), 'a "q" b')
+        self.assertEqual(bl._unquote("plain"), "plain")
+
+    def test_trashed_flags(self):
+        self.assertTrue(bl.parse_block(f"---\ntype: task\nid: {TID}\ntrashed: true\n---")["trashed"])
+        self.assertTrue(bl.parse_block(f"---\ntype: note\nid: {PID}\nfreshness: trashed\n---")["trashed"])
+        self.assertFalse(bl.parse_block(f"---\ntype: task\nid: {TID}\nstatus: done\n---")["trashed"])
+
+    def test_malformed_raises(self):
+        with self.assertRaises(bl.BlockError):
+            bl.parse_block("no fence here")
+        with self.assertRaises(bl.BlockError):
+            bl.parse_block("---\ntype: task\nno closing fence")
+
+
+if __name__ == "__main__":
+    unittest.main()
