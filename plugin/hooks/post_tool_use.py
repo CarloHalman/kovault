@@ -102,6 +102,8 @@ def _base(endpoint: str) -> str:
 
 
 def _duration_ms(tuid: str | None):
+    # Client-measured tool-call round-trip latency (this plugin hook: PreToolUse stamp -> now),
+    # NOT server compute time — it includes network + queue. Do not read it as server write time.
     if not tuid:
         return None
     try:

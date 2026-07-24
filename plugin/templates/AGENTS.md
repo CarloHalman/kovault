@@ -32,6 +32,9 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
 - **Junction rosters** reconcile from the block — present = set to that list, empty = clear all,
   absent = leave: a task's `blockers:`, a group's `members:` (entity ids), a header's `sources:`
   (source ids). A group's `archived:` sets/clears its archived state (unarchive = clear the line).
+- **Fire-and-forget:** ~5s delay before a new/updated row is searchable via `lookup`. `fetch` by id
+  is instant. To confirm a write immediately, `fetch` the id — do not `lookup`. A `write` is
+  all-or-nothing: one invalid block rejects the whole batch and writes nothing.
 - Enum values (a wrong one is rejected with the valid list): status `todo|doing|done`, priority
   `low|medium|high|urgent`, scope `minutes|hours|days|weeks`, page freshness
   `hot|warm|cold|static|archived|trashed`, source type `website|file|server|database`, group type `project|topic|area`.
