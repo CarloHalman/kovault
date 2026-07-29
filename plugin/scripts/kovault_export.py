@@ -19,6 +19,7 @@ import json
 import shutil
 import sys
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -40,7 +41,8 @@ def base_url(endpoint: str) -> str:
 
 
 def download_zip(endpoint: str, tables: list[str], wikilinks: bool, user: str | None,
-                 group: str | None = None, linked_to: str | None = None) -> bytes:
+                 group: str | None = None, linked_to: str | None = None,
+                 token: str | None = None) -> bytes:
     qs = {"tables": ",".join(tables)}
     if wikilinks:
         qs["wikilinks"] = "1"
@@ -49,7 +51,10 @@ def download_zip(endpoint: str, tables: list[str], wikilinks: bool, user: str | 
     if linked_to:
         qs["linked_to"] = linked_to
     url = base_url(endpoint) + "/export?" + urllib.parse.urlencode(qs)
-    req = urllib.request.Request(url, headers={"X-Kovault-User": user or "script"})
+    headers = {"X-Kovault-User": user or "script"}
+    if token:                                       # B2: no token configured -> no header, silently (open mode)
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=120) as r:
         return r.read()
 
@@ -69,8 +74,15 @@ def main() -> None:
         sys.exit(f"no valid tables; choose from {','.join(TABLES)}")
     out = Path(args.out).expanduser() if args.out else Path(cfg["vault_path"]).expanduser() / "kovault-export"
 
-    data = download_zip(cfg.get("endpoint", ""), tables, not args.no_wikilinks, cfg.get("username"),
-                        args.group or None, args.linked_to or None)
+    try:
+        data = download_zip(cfg.get("endpoint", ""), tables, not args.no_wikilinks, cfg.get("username"),
+                            args.group or None, args.linked_to or None, cfg.get("auth_token"))
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            sys.exit("401 Unauthorized — auth_token in ~/.kovault/config.json is missing or does "
+                     "not match the server. Re-run /kovault:setup or check KOVAULT_AUTH_TOKEN "
+                     "on the server.")
+        raise
 
     if out.exists():
         shutil.rmtree(out)          # clean mirror: drop files for rows that moved/renamed/left the DB

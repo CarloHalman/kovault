@@ -1,6 +1,6 @@
 ---
 description: Kovault maintenance (your knowledge vault / wiki / database) — diagnose (bare) or act with flags.
-argument-hint: "[-lint] [-freshness] [-dedupe] [-embed]"
+argument-hint: "[-lint] [-dedupe] [-embed] [-relink] [-normalize-people]"
 allowed-tools: Bash
 ---
 
@@ -11,8 +11,6 @@ Run Kovault maintenance via the Kovault `janitor` MCP tool, passing whatever fla
   row (report + advice + counts), changes nothing.
 - **`-lint`** → fix structure: renumber header indexes to be contiguous, and prune redundant
   task-dependency edges (drop a direct block that is already implied through an intermediate).
-- **`-freshness`** → recompute `hot/warm/cold` from age (thresholds in `settings`); never
-  touches `static` / `archived` / `trashed`.
 - **`-dedupe`** → merge duplicate sources (same sha256) and identical headers; losers are
   **trashed, never deleted**.
 - **`-embed`** → re-embed any row with `embedded_at < updated_at` or null.

@@ -8,18 +8,33 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
 - **Search before answering.** Always `lookup` first; never answer from memory. Read the
   returned CHUNKS/PAGES index, then `fetch` what likely holds the answer (a whole page, a
   single chunk, or a task/decision/source). For a big page, ask `lookup` for its outline.
+- **A thin `lookup` result doesn't mean "not there."** The keyword arm does exact token
+  matching, and a strong BM25 hit on one surface form can crowd out a cross-lingual vector hit
+  for the same thing — not fixed in 1.5.0. Retry with another surface form (`Foo-Viewer` /
+  `foo viewer` / `foo app viewer`) and in the other language before you conclude it's missing.
 - **Tools only, never SQL:** `lookup`, `fetch`, `snippet` (read); `write` (create / update / trash
-  every entity — incl. group members, task blockers, header sources and group archive — see
-  **Writing** below). `rows` is the **backup path only**, logged. `insert` / `update` / `delete` /
-  `group` / `link` are **deprecated and marked for removal** — prefer `write` (`group list` stays a
-  read: use `lookup` over the `groups` table).
+  every entity — incl. group members, task blockers, header sources and group lifecycle — see
+  **Writing** below). `rows` is the **backup path only**, logged. To list groups,
+  `lookup(tables: ["groups"], filters: [])` (precise mode; add a `type`/`name` filter to narrow it).
+- **Ids print short** (8 chars) and resolve everywhere: `fetch`, `snippet` and `write` all
+  accept a short prefix back, not just the full uuid. An ambiguous prefix errors, never guesses.
+- **`columns`**: `fetch`, and `lookup` in precise mode, take a `columns` param — omit for the
+  default fields; `["+extra","-blurb"]` adjusts it (every entry signed); `["id","title","status"]`
+  replaces it outright (every entry bare) — don't mix the two forms. A group `fetch` also takes
+  `members="full"|"ids"|"count"` to force the roster's shape instead of the default size threshold.
 - **Exact lists / counts:** `lookup(filters=[{column, op, value}], count=true)` (precise mode) for
   deterministic audits and aggregates, instead of `rows` / `sql`.
 - **`fetch` before editing** a page/chunk, so edits build on current content.
-- **Superseding a page:** write the new one, then set the old page's `freshness = archived`.
+- **Superseding a page:** write the new one, then set the old page's `lifecycle: archived`.
 - **`group`** related work into projects / topics / areas, loose and flexible (a topic can
   be a server, another a program; a project can span both).
-- **Trash, never delete.** Trash via `write` (`trashed: true`); nothing is hard-deleted. Recover by writing the row live again. (One exception: a `type: edit` block with `trashed: true` hard-deletes that audit-log row — for pruning noisy log entries, not recoverable.)
+- **Trash, never delete.** `trashed:` is tri-state on every kind: absent leaves the row's state
+  alone, `true` trashes it, present-but-empty revives it. Nothing is hard-deleted. (One exception:
+  a `type: edit` block with `trashed: true` hard-deletes that audit-log row — for pruning noisy
+  log entries, not recoverable.)
+- **`updated_at` means "content last changed," not "last touched."** Trash, revive, lifecycle
+  changes and janitor passes all leave it alone by design. For real change history — including
+  those state flips — read the row's `edits` log, not `updated_at`.
 - Address the user by the **nickname** in the local config.
 
 ## Writing (the `write` tool)
@@ -31,13 +46,19 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
   `---`. Chunk ids come from `fetch(outline=true)` — a whole-page fetch doesn't show them.
 - **Junction rosters** reconcile from the block — present = set to that list, empty = clear all,
   absent = leave: a task's `blockers:`, a group's `members:` (entity ids), a header's `sources:`
-  (source ids). A group's `archived:` sets/clears its archived state (unarchive = clear the line).
+  (source ids). Each also takes a delta instead: `blockers_add:`/`blockers_remove:`,
+  `members_add:`/`members_remove:`, `sources_add:`/`sources_remove:` touch only the named ids
+  (adding one member to a 142-member group is one line). A block carrying both the full roster
+  and a delta for the same junction is an error.
 - **Fire-and-forget:** ~5s delay before a new/updated row is searchable via `lookup`. `fetch` by id
-  is instant. To confirm a write immediately, `fetch` the id — do not `lookup`. A `write` is
-  all-or-nothing: one invalid block rejects the whole batch and writes nothing.
+  is instant. To confirm a write immediately, `fetch` the id — do not `lookup`. Each block commits
+  or fails **on its own** — a bad block fails alone, every valid sibling still writes — and the
+  reply ends `N committed, M failed`. Resend only the failed blocks, never the whole batch.
 - Enum values (a wrong one is rejected with the valid list): status `todo|doing|done`, priority
-  `low|medium|high|urgent`, scope `minutes|hours|days|weeks`, page freshness
-  `hot|warm|cold|static|archived|trashed`, source type `website|file|server|database`, group type `project|topic|area`.
+  `low|medium|high|urgent`, `lifecycle` (every content table) `live|archived|static`, source type
+  `website|file|server|database`, group type `project|topic|area`, group `status`
+  `active|completed|idle` (workflow state, separate from `lifecycle`'s visibility). `scope` is
+  freeform text now, not an enum — `1 sprint`, `a few days`, whatever fits.
 
 ## Output efficiency (spend few tokens)
 - Do the Kovault ops, then answer. Do not narrate each `lookup` / `fetch` / write as you go.
@@ -60,11 +81,19 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
   existing `group`, or create a new group if none fits. Keep related pages grouped so the graph
   stays navigable.
 - **Links:** markdown `[text](<kind>:<uuid>)`, kind = page/header/task/decision/source. The
-  server parses these into graph edges; fix any misses with the `link` tool. Plain `http(s)`
-  links stay text. Obsidian-style `[[wikilinks]]` are resolved by title and converted to
-  graph links on save.
+  server parses these into graph edges; fix any misses by rewriting the block's body/description
+  through `write` — links re-parse on every text edit. Plain `http(s)` links stay text.
+  Obsidian-style `[[wikilinks]]` are resolved by title and converted to graph links on save.
 - **Timestamps in words**, e.g. `10th of December 2020 21:20`; the server composes embedding
   text deterministically from your fields.
+- **A task belongs to exactly one project group** — pick it, don't leave the task orphaned.
+  Give planned work a real `scope` and a `responsible`; add a `deadline` only when a real
+  external one exists, never a placeholder date. Set `status: doing` only once work has
+  actually started, not while it's still just planned.
+- **Estimating `scope` / `priority`:** don't leave either empty and don't fall back to a
+  default — estimate from what you know (the description, related tasks, the deadline). If
+  the estimate is a guess, say so when you ask, and state the guess back in your confirmation
+  line.
 - **Decisions** go in `decisions` rows, **agreed work** in `tasks`. Every edit is attributed
   to your username automatically.
 
@@ -75,6 +104,7 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
 - **page/source summary**: **≤ 512 chars**.
 - **task/decision description**: **≤ 1024 chars**.
 - **source reference** (path/url): **≤ 256 chars**.
+- **task scope**: **≤ 16 chars** — short label, e.g. `1 sprint`, `a few days`.
 - each **person name** (responsible / participants / contributors): **≤ 64 chars**.
 
 ## The Kovault folder
@@ -86,8 +116,3 @@ root, ...). Layout:
   the source `reference` points at the saved file. Files you were merely pointed at on disk
   keep their own path.
 - `CLAUDE.md` / `AGENTS.md`: these rules, loaded at SessionStart.
-
-## Freshness
-`hot/warm/cold` are recomputed from age by `/kovault:janitor -freshness`. Via `update`, set `static`
-for never-stale reference pages (company/product details) and `archived` when a page is
-superseded. `-freshness` never touches `static` / `archived` / `trashed`.

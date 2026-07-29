@@ -13,9 +13,9 @@ https://github.com/CarloHalman/kovault-backend:
 - **/kovault:settings** — change your local config any time (username / nickname / update mode).
 - **/kovault:ingest** — add pasted text, a webpage, attached files, or anything in `_inbox` to Kovault.
 - **/kovault:update** — harvest: review this session and write new/changed knowledge to Kovault now.
-- **/kovault:janitor** — maintenance. Bare run diagnoses only; flags `-lint -freshness -dedupe -embed` do work.
+- **/kovault:janitor** — maintenance. Bare run diagnoses only; flags `-lint -dedupe -embed -relink -normalize-people` do work.
 - **/kovault:export** — download Kovault to a folder as an OKF markdown bundle (no AI, no context bloat).
 
 Also remind them how knowledge is reached: you never write SQL — you use the Kovault MCP tools
-`lookup` (hybrid search), `fetch`, `snippet`, `insert`, `update`, `delete`, `link`, `group`,
-and `rows` (backup only). Always `lookup` before answering; `fetch` before editing.
+`lookup` (hybrid search), `fetch`, `snippet`, `write` (create/update/trash every entity), and
+`rows` (backup only). Always `lookup` before answering; `fetch` before editing.

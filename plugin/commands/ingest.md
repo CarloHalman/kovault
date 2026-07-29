@@ -19,16 +19,19 @@ structures it; the Kovault MCP server does the embedding, linking and source att
    - Keep the chunk **title** concise (**≤ 64 chars**); if a heading is longer, use a short
      title and let the full heading live in the body. (Field limits: see Kovault `CLAUDE.md`.)
 
-3. **Create the source row** first via the Kovault `insert` tool (`table: sources`) with
-   `type`, `reference` (path/url), a `sha256` of the original, and a short `summary`.
-   **Dedupe**: before inserting, `lookup`/`rows` for an existing source with the same
-   `sha256`; if found, skip re-ingest, reuse that source, and append today's date to its
-   summary via `update` (its `created_at` keeps the first date).
+3. **Create the source row** first via `write` (a `type: source` block) with `sourcetype`,
+   `reference` (path/url), a `sha256` of the original, and a short `description`.
+   **Dedupe**: before writing, `lookup`/`rows` for an existing source with the same `sha256`;
+   if found, skip re-ingest, reuse that source — `fetch` it and `write` its `id` with the
+   `description` amended to append today's date (its `created_at` keeps the first date).
 
-4. **Insert the page + chunks**: `insert table: pages` for the page, then `insert
-   table: headers` for each chunk (pass `page_id`, `index`, `level`, `title`, `blurb`,
-   `body`, `path`, and `source_ids: [<the source id>]` for attribution). The server embeds
-   each chunk, parses `[text](kind:uuid)` links into the graph, and writes header_sources.
+4. **Write the page, then the chunks**: first `write` one block for the page (`type:` is its
+   own free OKF page type, e.g. `note` — anything not task/decision/source/group/header is a
+   page) with `title` and `description`, no `id:` — the reply carries the new page's id. Then
+   `write` a `type: header` block per chunk, batched in one call (`page_id` = that id, plus
+   `index`, `level`, `title`, `blurb`, `body` after the closing `---`, and
+   `sources: [<the source id>]` for attribution). The server embeds each chunk, parses
+   `[text](kind:uuid)` links into the graph, and reconciles header_sources from `sources:`.
 
 5. **Persist every original into `<vault_path>/sources/`** (the local Kovault folder set in
    `/kovault:setup`). `sources/` is the single durable home for ingested originals:

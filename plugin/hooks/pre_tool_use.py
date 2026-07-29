@@ -11,6 +11,7 @@ import re
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -35,19 +36,27 @@ def _base(endpoint: str) -> str:
     return e[:-4] if e.endswith("/mcp") else e
 
 
-def _current_updated(base: str, ids: list) -> dict | None:
-    """GET /page-meta -> {id: updated_iso}. None on any failure (caller then fails OPEN = allow)."""
+def _current_updated(base: str, ids: list, token: str | None) -> dict | None:
+    """GET /page-meta -> {id: updated_iso}. None on any failure (caller then fails OPEN = allow).
+    A 401 is folded into the same fail-open path — an auth problem must never block a fetch, only
+    cost this one dedup check — but is printed distinctly (never the token itself) so a wrong/stale
+    auth_token doesn't look like an ordinary network blip if someone is watching stderr."""
     if not base:
         return None
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
     try:
-        url = base + "/page-meta?ids=" + ",".join(ids)
-        with urllib.request.urlopen(url, timeout=3) as r:
+        req = urllib.request.Request(base + "/page-meta?ids=" + ",".join(ids), headers=headers)
+        with urllib.request.urlopen(req, timeout=3) as r:
             return json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            print("kovault: page-meta 401 — check auth_token in ~/.kovault/config.json", file=sys.stderr)
+        return None
     except Exception:
         return None
 
 
-def _dedup(data: dict, endpoint: str) -> None:
+def _dedup(data: dict, endpoint: str, token: str | None) -> None:
     """Deny a whole-page fetch whose every page was already returned this session AND is unchanged."""
     if not (data.get("tool_name") or "").endswith("__fetch"):
         return
@@ -61,7 +70,7 @@ def _dedup(data: dict, endpoint: str) -> None:
     seen = st["pages"]
     if not all(p in seen for p in pages):
         return                                   # something new -> allow (PostToolUse records it)
-    current = _current_updated(_base(endpoint), pages)
+    current = _current_updated(_base(endpoint), pages, token)
     if current is None:
         return                                   # can't verify freshness -> fail open (allow)
     if any(current.get(p, "") != seen.get(p, "") for p in pages):
@@ -93,7 +102,7 @@ def main() -> None:
         print("The Kovault `sql` tool is debug-only. Enable debug in /kovault:settings to use it.", file=sys.stderr)
         raise SystemExit(2)
     try:
-        _dedup(data, cfg.get("endpoint"))        # may raise SystemExit(2) to deny
+        _dedup(data, cfg.get("endpoint"), cfg.get("auth_token"))   # may raise SystemExit(2) to deny
     except SystemExit:
         raise
     except Exception:

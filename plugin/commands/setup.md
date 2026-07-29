@@ -4,52 +4,180 @@ argument-hint: "[endpoint] [username] [nickname]"
 allowed-tools: Bash, Write, Read
 ---
 
-First-run setup for Kovault. Do this:
+First-run setup for Kovault. Work through this with the user — it is a conversation, not a
+script to run at them. Two of the steps (exposure, embedding) are decisions they should
+understand before agreeing to, so explain the choice in one sentence and let them answer.
 
-Prerequisite: the Kovault **backend** is already running (see the kovault-backend repo), with an
-embedding endpoint configured — either one the user already runs, or the bundled `embedding/`
-service stood up alongside it. `/kovault:setup` only connects the plugin to that backend.
+Prerequisite: the Kovault **backend** is running (see the kovault-backend repo). If it is not,
+stop and point them there first.
 
-1. Collect these (use any provided in `$ARGUMENTS`, otherwise ask concisely):
-   - **MCP endpoint** — the Kovault backend URL, e.g. `http://kovault-host:8000/mcp`.
-   - **Username** — stamped as `edited_by` on every edit (leading identity).
-   - **Nickname** — how Kovault addresses the user in-session.
-   - **Update mode** — `auto` (harvest each turn, driven by a directive injected at SessionStart) or `manual` (only on `/kovault:update`).
-   - **Local Kovault folder** — **ask where they want it** and accept any absolute path. Different
-     users keep it in different places: a Documents subfolder, a project directory, a drive
-     root, a synced vault, etc. This folder holds `CLAUDE.md`, the `_inbox/` drop folder, and
-     the `sources/` folder where in-context originals are saved on ingest.
+## 1. Collect the basics
 
-2. **Scaffold the Kovault folder** at the chosen path (create if missing):
-   ```
-   <vault_path>/
-     _inbox/            drop files here for /kovault:ingest
-     sources/           every ingested original is moved/saved here (durable copy)
-     CLAUDE.md          copy the plugin's templates/CLAUDE.md here
-     AGENTS.md          copy the plugin's templates/AGENTS.md here
-   ```
-   Use `mkdir -p` for `_inbox/` and `sources/`, and copy `CLAUDE.md`/`AGENTS.md` from the
-   plugin's `templates/` folder into `<vault_path>/` (the SessionStart hook loads `CLAUDE.md`).
+Use anything provided in `$ARGUMENTS`, otherwise ask concisely:
 
-3. Write `~/.kovault/config.json`:
-   ```json
-   {
-     "endpoint": "<endpoint>",
-     "username": "<username>",
-     "nickname": "<nickname>",
-     "update_mode": "auto|manual",
-     "vault_path": "<the folder from step 1>",
-     "debug": false
-   }
-   ```
+- **MCP endpoint** — the backend URL, e.g. `http://127.0.0.1:8000/mcp`.
+- **Username** — stamped as `edited_by` on every edit (leading identity).
+- **Nickname** — how Kovault addresses the user in-session.
+- **Update mode** — `auto` (harvest each turn, driven by a directive injected at SessionStart) or
+  `manual` (only on `/kovault:update`).
+- **Local Kovault folder** — **ask where they want it** and accept any absolute path. Different
+  users keep it in different places: a Documents subfolder, a project directory, a drive root, a
+  synced vault, etc. This folder holds `CLAUDE.md`, the `_inbox/` drop folder, and the `sources/`
+  folder where in-context originals are saved on ingest.
 
-4. Register the MCP server so the tools appear (username goes in a header — the model never
-   sets identity):
-   ```
-   claude mcp add --transport http kovault "<endpoint>" \
-     --header "X-Kovault-User: <username>" --header "X-Kovault-Actor: ai"
-   ```
+Also establish **whether the backend runs on this machine**. It changes the next two steps: if it
+does, you can do the work; if it does not, you can only tell them what to run over there.
 
-5. Verify: call the Kovault `lookup` tool with a trivial term (or `rows` on `settings`) and
-   confirm it responds, and that `<vault_path>/sources/` and `<vault_path>/_inbox/` exist.
-   Report success and remind the user they can change any of this with `/kovault:settings`.
+## 2. Exposure — who can reach the vault
+
+Only if the backend is on this machine. Ask which they want, and say what it means:
+
+- **This machine only** (default) — `KOVAULT_BIND=127.0.0.1` in `kovault-backend/docker/.env`.
+- **One other interface** — a VPN or LAN address, e.g. `KOVAULT_BIND=10.0.0.5`. Prefer this over
+  "everything".
+- **Everything** — `KOVAULT_BIND=0.0.0.0`. Only behind a firewall they trust.
+
+Anything past loopback means other machines can read **and write** the whole vault and download it
+as a zip. If they choose one, check `docker/secrets/kovault_auth_token.txt` is non-empty first,
+and if it is empty say so and offer to generate one (`openssl rand -hex 32`) before continuing.
+`cp .env.example .env` if `.env` does not exist, set the line, and note that the stack needs
+`docker compose up -d` to pick it up.
+
+## 3. The auth token
+
+Every backend route needs `Authorization: Bearer <token>`.
+
+- Backend on this machine: read `kovault-backend/docker/secrets/kovault_auth_token.txt`. If it has
+  a token, use it. If the file is empty, the server is running open — tell them plainly, and offer
+  to set one now (write the file, restart the stack).
+- Backend elsewhere: ask them to paste the token from that machine's secret file.
+
+Keep it in `~/.kovault/config.json` as `auth_token`; that is where the hooks read it from. If
+there genuinely is no token, set `"auth_token": ""` — the hooks and the MCP registration then
+simply send no header, which matches a server running open.
+
+## 4. Embedding — and prove the dimension
+
+Only if the backend is on this machine (otherwise ask them to confirm the endpoint over there).
+
+Ask whether they already run an embedding endpoint or want the bundled one:
+
+- **Own endpoint** — take its URL. It must be reachable *from inside the kovault-mcp container*.
+- **Bundled** — `cd kovault-backend/embedding && docker compose up -d` and
+  `docker compose exec embedding ollama pull qwen3-embedding:8b`. Its endpoint is
+  `http://embedding:11434` over the shared `kovault-net`; it publishes no host port on purpose.
+
+**Then probe the width — do not guess it from the model name.** A fine-tune or a quantised
+variant can carry the same name and a different width. Ask the endpoint to embed one short string
+and count what comes back. From the host, against the bundled service:
+
+```bash
+docker compose -p kovault exec kovault-mcp python3 -c "
+import json,urllib.request
+req = urllib.request.Request('http://embedding:11434/v1/embeddings',
+    data=json.dumps({'model':'qwen3-embedding:8b','input':'kovault dimension probe'}).encode(),
+    headers={'Content-Type':'application/json'})
+print(len(json.load(urllib.request.urlopen(req, timeout=120))['data'][0]['embedding']))"
+```
+
+(Substitute their model and endpoint. Run it from inside `kovault-mcp` — that is the container
+that has to reach it, and reachability is half of what you are testing. First call may take a
+minute while the model loads.)
+
+Read the number:
+
+- **4000 or more** → good. Set the `embedding` setting with `"dims": 4000`; the client
+  MRL-truncates the extra and normalises. Nothing else to decide.
+- **Fewer than 4000** → **refuse it and say why.** The vector columns are `halfvec(4000)` in five
+  places plus the hnsw indexes, fixed when the schema was created, and the client only truncates
+  **down** — it cannot pad a short vector. A smaller model gives them a vault that accepts every
+  write and never becomes searchable, with no error anywhere. Point them at
+  `qwen3-embedding:8b` (4096). Changing the width instead means editing `01-schema.sql`, dropping
+  the database and re-ingesting everything; do not offer that here.
+- **Probe would not run at all** (no route to the endpoint, not an OpenAI-compatible shape, a
+  timeout) → say which, since that is itself the finding: the endpoint is not reachable from the
+  container and embedding will not work as configured. If they are confident of the width, take
+  their word for it and carry on to the verification in step 7, which will catch it if they are
+  wrong.
+
+Write the endpoint/model into the setting:
+
+```sql
+UPDATE settings SET value = '{"model":"<model>","endpoint":"<url>","dims":4000}'::jsonb
+WHERE key = 'embedding';
+```
+
+## 5. Scaffold the Kovault folder
+
+At the chosen path (create if missing):
+
+```
+<vault_path>/
+  _inbox/            drop files here for /kovault:ingest
+  sources/           every ingested original is moved/saved here (durable copy)
+  CLAUDE.md          copy the plugin's templates/CLAUDE.md here
+  AGENTS.md          copy the plugin's templates/AGENTS.md here
+```
+
+Use `mkdir -p` for `_inbox/` and `sources/`, and copy `CLAUDE.md`/`AGENTS.md` from the plugin's
+`templates/` folder into `<vault_path>/` (the SessionStart hook loads `CLAUDE.md`).
+
+## 6. Write the config and register the server
+
+`~/.kovault/config.json`:
+
+```json
+{
+  "endpoint": "<endpoint>",
+  "auth_token": "<token, or empty string>",
+  "username": "<username>",
+  "nickname": "<nickname>",
+  "update_mode": "auto|manual",
+  "vault_path": "<the folder from step 1>",
+  "debug": false
+}
+```
+
+Register the MCP server (username goes in a header — the model never sets identity):
+
+```
+claude mcp add --transport http kovault "<endpoint>" \
+  --header "Authorization: Bearer <token>" \
+  --header "X-Kovault-User: <username>" --header "X-Kovault-Actor: ai"
+```
+
+Drop the `Authorization` header only if there is genuinely no token.
+
+**Connected but zero tools?** That is not a broken install. Claude Code reads its MCP
+configuration once, at session start; the `claude mcp add` above just wrote that configuration
+into a session that was already running, so this session has no way to see the new tools until
+it re-reads its config. If Kovault now shows as connected but exposes no tools, restart the
+session (or start a new one) — step 7 below will then work on the first try.
+
+## 7. Verify — write a row and watch it become searchable
+
+**Do this every time. It is the only step that can tell a working embedder from a broken one.** A
+misconfigured endpoint looks exactly like a healthy one: the worker treats a connection failure as
+temporary and retries forever without surfacing anything, so writes keep succeeding and search
+quietly stops seeing anything new.
+
+1. `write` a task titled `kovault setup probe <random 6 chars>`.
+2. Wait ~10 seconds (writes are fire-and-forget; the embed worker polls every 3s).
+3. `rows` on `tasks` filtered to that title, and check **`embedded_at` is not null**. That is the
+   embedder having actually answered — a keyword hit alone would prove nothing, since BM25 finds
+   it with no embedding at all.
+4. `lookup` with `tables: ["tasks"]` and that random token, and confirm it comes back.
+5. `write` it again with `trashed: true` to clean up.
+
+Then report:
+
+- **Worked** — say the vault is connected and embedding, name the endpoint and model, say what the
+  exposure ended up as, and remind them `/kovault:settings` changes any of it.
+- **Row written but `embedded_at` stayed null** — say plainly: *the vault is storing but not
+  embedding, so nothing written from now on will be findable by meaning.* Check, in order: the
+  embedding endpoint resolves from inside `kovault-mcp`, the model is pulled, the `embedding`
+  setting matches what the probe used, and `docker compose -p kovault logs kovault-mcp` for embed
+  worker warnings. Do not report success.
+- **Nothing written at all** — endpoint, token, or the server being down. `curl -s -o /dev/null
+  -w '%{http_code}' <endpoint>` — `401` means the token is wrong, anything else means it is not
+  reachable.
