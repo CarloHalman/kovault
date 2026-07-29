@@ -72,11 +72,11 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
   chat unless the user explicitly asks for the id.
 
 ## Authoring (so pages embed and link well)
-- **Page shape:** `title`, a `summary`, then chunks (headers), each with a one-line `blurb`
+- **Page shape:** `title`, a `description`, then chunks (headers), each with a one-line `blurb`
   and a `body`. One idea per chunk (keeps each embedding clean).
 - **Clean titles:** no parentheses in a title. A version may stay as plain text (`build v1.3`,
   not `(v1.3)`). Put a content type in the `type` field and any other qualifier in the
-  `summary`/`blurb`.
+  `description`/`blurb`.
 - **Group new content:** when you add pages (or a set of pages), assign them to a relevant
   existing `group`, or create a new group if none fits. Keep related pages grouped so the graph
   stays navigable.
@@ -101,7 +101,7 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
 - **title** (page/chunk/task/decision/source) and **group name**: **≤ 64 chars**, a short
   label. Longer heading? Use a concise title and keep the full heading in the body.
 - **chunk blurb**: **≤ 256 chars** (one-line summary).
-- **page/source summary**: **≤ 512 chars**.
+- **page/source description**: **≤ 512 chars** (the frontmatter key is `description`; it is stored in a column named `summary`, which is why the wrong name looks plausible).
 - **task/decision description**: **≤ 1024 chars**.
 - **source reference** (path/url): **≤ 256 chars**.
 - **task scope**: **≤ 16 chars** — short label, e.g. `1 sprint`, `a few days`.
