@@ -38,9 +38,15 @@ def main() -> None:
         sys.exit(f"config at {CONFIG} is missing `endpoint` or `username`; fix it (or re-run "
                  "/kovault:setup) before registering")
 
-    subprocess.run(["claude", "mcp", "remove", "kovault"], capture_output=True)  # ok if absent
+    # Both scopes: `local` is where older versions of this script registered (it is the CLI's
+    # default), and a leftover local entry shadows the user one in that directory.
+    for scope in ("local", "user"):
+        subprocess.run(["claude", "mcp", "remove", "kovault", "-s", scope], capture_output=True)
 
-    cmd = ["claude", "mcp", "add", "--transport", "http", "kovault", endpoint]
+    # --scope user, not the CLI default. A vault is not a per-directory tool: registered locally it
+    # exists only in the directory setup happened to run in, and every other project silently has
+    # no Kovault at all.
+    cmd = ["claude", "mcp", "add", "--scope", "user", "--transport", "http", "kovault", endpoint]
     if token:
         cmd += ["--header", f"Authorization: Bearer {token}"]
     cmd += ["--header", f"X-Kovault-User: {username}", "--header", "X-Kovault-Actor: ai"]
