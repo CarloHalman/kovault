@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.1
+
+- **Setup registers the vault at user scope.** It used the CLI's default local scope, so the vault
+  existed only in the directory setup ran in. Run `/kovault:setup` once to replace an old entry.
+- **Templates say `description`, not `summary`.** The server drops `summary:` on a page, so new
+  pages lost their description.
+- **Repository history was rewritten.** Old commit hashes are gone. An existing clone recovers with
+  `git fetch origin` and `git reset --hard origin/main`, which discards local edits to tracked files.
+
 ## 1.5.0
 
 This file covers the `kovault` (plugin) half of the release. The
