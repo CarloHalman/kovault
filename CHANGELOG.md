@@ -6,6 +6,36 @@ with the steps an upgrade needs. Read every section between your version and the
 Before 1.6.0 the plugin and the server were two repositories with their own version numbers. Their
 history follows below, plugin first.
 
+## 1.6.0
+
+The plugin and the server now live in one repository and share one version number.
+
+### Upgrade steps
+
+- Plugin: new installs use the index link in the README, which downloads only the plugin. An
+  existing install updates as usual.
+- Server: rebuild the `kovault-mcp` image from this repository: `docker compose up --build -d` in
+  `docker/`. No schema change and no migration.
+- If you cloned `kovault-backend`, clone this repository instead. The server folders `mcp-server/`,
+  `docker/` and `embedding/` sit at its root, with the same contents as before.
+
+### Fixed
+
+- One long chunk no longer stops all embedding. The embed worker sends one row per request and
+  passes over a row that fails or times out. When nothing else waits, a passed over row gets one
+  more try of up to 600 seconds; after that the worker gives up on it until the row is edited or
+  the server restarts. Every failure is written to `janitor_reports`, and a bare janitor run lists
+  the rows given up on.
+- The time limit of one embed request is now a setting: `embedding.timeout`, default 300 seconds.
+  The settings `embed_worker.batch` and `embed_worker.max_retries` no longer have an effect.
+- Embedded text is cut at 12,000 characters, since the embedder reads no further.
+- A lookup waits at most 12 seconds for the embedder. After that it ranks by keywords, trigrams and
+  links only, and says so in a `note:` line.
+
+### Changed
+
+- One `test.sh` at the root runs the plugin and the server tests.
+
 ## Plugin history before 1.6.0
 
 ### 1.5.1
