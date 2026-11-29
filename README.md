@@ -1,17 +1,43 @@
 # Kovault
 
-AI-first knowledge vault for Claude Code, inspired by Karpathy's LLM-wiki. Knowledge lives in
-Postgres. Claude reaches it through an MCP server over a fixed tool set (`lookup`, `fetch`,
-`write`, …). Raw SQL is a separate `sql` tool, off by default, opened only by an admin on the
-backend; the plugin has no say in it. Search is hybrid semantic + keyword + graph. Two-part
-retrieval keeps recall fast and cheap: `lookup` returns a ranked index, `fetch` pulls the page or
+AI first knowledge vault for Claude Code, inspired by Karpathy's LLM wiki. Knowledge lives in
+Postgres. Claude reaches it through an MCP server with a fixed set of tools (`lookup`, `fetch`,
+`write` and more). Search is hybrid: meaning, keywords and links between entries. Retrieval comes
+in two parts to stay fast and cheap: `lookup` returns a ranked index, `fetch` pulls the page or
 chunk you need.
 
-This is the **plugin**. Install it, point it at your own Kovault backend you host yourself.
+This repository holds both halves: the Claude Code plugin, and the server you host yourself.
 
-> **No backend?:** https://github.com/CarloHalman/kovault-backend
+```
+Claude Code with the kovault plugin       commands, hooks, vault rules
+        |
+        |  HTTP (MCP), with a bearer token
+        v
+kovault-mcp server                         the only part that holds database credentials
+        |                          |
+        v                          v
+Postgres (ParadeDB)                embedding endpoint
+pgvector, pg_search, pg_trgm       bundled Ollama or your own, OpenAI compatible
+```
 
-## Install
+## Quick start
+
+On the machine that runs the server, with Docker and Docker Compose:
+
+```bash
+git clone https://github.com/CarloHalman/kovault
+cd kovault
+docker network create kovault-net
+cd docker
+openssl rand -base64 32 > secrets/kovault_db_password.txt
+openssl rand -base64 32 > secrets/kovault_auth_token.txt
+cp .env.example .env
+docker compose up --build -d
+```
+
+The server also needs an embedding endpoint: see step 3 of [Server install](#server-install).
+
+Then in Claude Code:
 
 ```
 /plugin marketplace add https://github.com/CarloHalman/kovault
@@ -19,30 +45,196 @@ This is the **plugin**. Install it, point it at your own Kovault backend you hos
 /kovault:setup
 ```
 
-`/kovault:setup` connects the plugin to your backend endpoint (`http://<your-host>:8000/mcp`),
-writes `~/.kovault/config.json`, scaffolds your local Kovault folder. If your backend requires an
-access token, setup captures it and registers the MCP connection with the `Authorization` header.
-Token stored in `~/.kovault/config.json` alongside your other private values.
+Give setup the endpoint `http://127.0.0.1:8000/mcp` and the token from
+`docker/secrets/kovault_auth_token.txt`. Setup writes a test entry and confirms it becomes
+searchable, which proves the server, the database and the embedder work together.
 
-> **Install hiccup?** The interactive `/plugin install` can fail right after a fresh `marketplace add`
-> (stale cache). If it does, run the CLI instead: `claude plugin install kovault@kovault`.
+> Install hiccup? The interactive `/plugin install` can fail right after a fresh
+> `marketplace add` (stale cache). Run the CLI instead: `claude plugin install kovault@kovault`.
+
+## Features
+
+Plugin commands:
+
+- `/kovault:setup`: first run. Points the plugin at the MCP endpoint and writes the local config.
+- `/kovault:settings`: change the local config (username, nickname, update mode, debug).
+- `/kovault:ingest`: add pasted text, a webpage, attached files, or everything in `_inbox`.
+- `/kovault:update`: save this session's new or changed knowledge to the vault now.
+- `/kovault:janitor`: maintenance. A bare run diagnoses; `-lint -dedupe -embed -relink -normalize-people` do work.
+- `/kovault:export`: download the vault to a folder as an OKF markdown bundle, without AI.
+- `/kovault:help`: the command list.
+
+Plain language works too: "update the wiki", "search the vault" or "add this to the database"
+route to the right command.
+
+Server:
+
+- Hybrid search: vectors (pgvector), BM25 keywords (pg_search), trigram matching (pg_trgm) and the
+  link graph, fused into one ranking.
+- One write path: `write` creates and updates every kind of entry from the same template `fetch`
+  returns.
+- Raw SQL is a separate `sql` tool, off by default. Only an admin opens it on the server; the
+  plugin has no say in it.
+- A background worker embeds new and changed entries.
+
+Does not: run without Docker, or search by meaning without an embedding endpoint.
+
+## Server install
+
+### Prerequisites
+
+- Docker and Docker Compose.
+- An embedding endpoint reachable from the `kovault-mcp` container, OpenAI compatible
+  `/v1/embeddings`, with a model that emits at least 4000 dimensions (step 3). Use the bundled
+  [`embedding/`](embedding/) service or your own.
+- Windows with Docker Desktop: the daemon must be able to see the folder you clone into. Where it
+  cannot, the secret mounts in step 5 fail with `bind source path does not exist`, naming a file
+  that is sitting right there on disk.
+
+### 1. Create the shared network
+
+Both compose projects join it, so `kovault-mcp` reaches the embedder without publishing a port for
+it. Once:
+
+```bash
+docker network create kovault-net
+```
+
+### 2. Set the secrets
+
+Steps 2, 4, 5 and 6 all run in `docker/`:
+
+```bash
+cd docker
+```
+
+Generate both files. Do not copy the `.example` files into place: they hold the literal
+placeholders `change-me-before-production` and `change-me-to-a-long-random-string`, and a stack
+started on those can be opened by anyone who reads this page.
+
+```bash
+openssl rand -base64 32 > secrets/kovault_db_password.txt
+openssl rand -base64 32 > secrets/kovault_auth_token.txt
+```
+
+The auth token guards every route: the tools, the zip export, everything. An empty file runs
+without authentication. The server starts either way and says at every boot which of the two you
+chose. The file must exist, or compose refuses to start.
+
+### 3. Embedding
+
+The server needs an OpenAI compatible `/v1/embeddings` endpoint whose model emits at least 4000
+dimensions: the bundled service or your own. Setup, models, the `embedding` setting, and why the
+bundled service publishes no host port: [`embedding/README.md`](embedding/README.md). Its steps
+start from the repository root, so `cd ..` first and `cd docker` again for step 4.
+
+### 4. Choose what the ports are exposed to
+
+```bash
+cp .env.example .env
+```
+
+The ports bind to `127.0.0.1` by default, so only this machine can reach them. To reach the vault
+from another machine, set `KOVAULT_BIND` in `.env` to one interface address (a VPN or LAN address
+is far better than `0.0.0.0`), and set an auth token first. Past loopback, anyone who can route to
+the port can read and write the whole vault and download it as a zip.
+
+### 5. Build and run
+
+```bash
+docker compose up --build
+```
+
+This starts the `kovault` project: `kovault-db` and `kovault-mcp`. The first boot runs
+`01-schema.sql` and then `02-init.sql`. The database image is `paradedb/paradedb` (pgvector and
+pg_search prebuilt); pg_trgm is stock contrib.
+
+A second stack on the same host: `docker compose -p <other-name> up`. Container names come from
+the project, so nothing collides. One trap: compose appends to `ports:` when it merges `-f` files,
+so an override that moves a port keeps the original binding too. Tag the key `ports: !override` to
+replace it.
+
+### 6. Verify
+
+```bash
+docker compose exec kovault-db psql -U kovault -d kovault -c "\dx"            # vector, pg_search, pg_trgm
+docker compose exec kovault-db psql -U kovault -d kovault -c "SELECT key FROM settings;"
+```
+
+The MCP server now serves at `http://127.0.0.1:8000/mcp`, or at the address `KOVAULT_BIND` names.
+Give that address to the plugin's `/kovault:setup`, which finishes the job: it writes a row and
+confirms it becomes searchable, the only proof that the embedder is wired up.
+
+### 7. Identity headers
+
+The server reads the `X-Kovault-User` and `X-Kovault-Actor` HTTP headers, which
+`/kovault:setup` sets, to stamp edits. Fallbacks: the `KOVAULT_DEFAULT_USER` and
+`KOVAULT_DEFAULT_ACTOR` environment variables of the `kovault-mcp` service.
+
+## Configuration
+
+- Plugin: `~/.kovault/config.json`, written by `/kovault:setup` and changed with
+  `/kovault:settings`. It holds the endpoint, your username and nickname, the update mode and the
+  access token.
+- Server ports: `KOVAULT_BIND` in `docker/.env` (default `127.0.0.1`).
+- Server secrets: `docker/secrets/kovault_db_password.txt` and
+  `docker/secrets/kovault_auth_token.txt`. Never tracked.
+- Embedding and worker: the `embedding` and `embed_worker` rows of the `settings` table, see
+  [`embedding/README.md`](embedding/README.md).
 
 ## Upgrading
 
-Your version is the `version` field in `plugin/.claude-plugin/plugin.json`. Read
-[CHANGELOG.md](CHANGELOG.md): one section per version,
-each with its migration steps. Read every section between yours and the current one, not only the
-newest. Raw diff instead? Releases are tagged: `git diff v1.3.3..v1.5.0`, or GitHub's compare view.
+The plugin's version is `version` in `plugin/.claude-plugin/plugin.json`; the server's is
+`version` in `mcp-server/pyproject.toml`. From 1.6.0 on both carry the same number. Read
+[CHANGELOG.md](CHANGELOG.md): one section per version with its migration steps. Read every section
+between your version and the current one, not only the newest: migrations stack. Releases are
+tagged, so `git diff v1.5.1..v1.6.0` shows everything that changed.
 
-## Commands
+### Restoring a backup taken before 1.5.2
 
-- **/kovault:setup** — first run: point the plugin at the MCP endpoint, set local config.
-- **/kovault:settings** — change local config (username / nickname / update mode / debug).
-- **/kovault:ingest** — add pasted text, a webpage, attached files, anything in `_inbox`.
-- **/kovault:update** — harvest this session's new/changed knowledge into Kovault now.
-- **/kovault:janitor** — maintenance: bare diagnoses; `-lint -dedupe -embed -relink -normalize-people` do work.
-- **/kovault:export** — download Kovault to a folder as an OKF markdown bundle (no AI).
-- **/kovault:help** — the command list.
+Dumps from 1.5.1 and earlier do not restore with a plain `pg_restore`. `f_unaccent` shipped
+without a pinned `search_path`, `pg_restore` runs with an empty one, and every table with a
+`*_norm` generated column fails to create. The dump is fine; the restore is what breaks.
 
-Natural language works too: "update the wiki", "search the vault", "add this to the database" all
-route to the right command.
+Run the migration against the empty target first, then restore into it:
+
+```bash
+psql "$KOVAULT_DSN" -f docker/migrate_1.5.2.sql   # on the new, empty database
+pg_restore -U kovault -d kovault your-backup.dump
+```
+
+The dump's own `CREATE FUNCTION f_unaccent` then fails with `already exists`, `pg_restore`
+carries on, and the fixed function is the one the generated columns use. Run `migrate_1.5.2.sql`
+on your live database too, so dumps you take from now on restore without this.
+
+### Notes
+
+- BM25 (pg_search) is the one API that varies across ParadeDB releases. When keyword search
+  errors, check the `USING bm25 (...) WITH (key_field='id')` indexes and the `col @@@ 'terms'` and
+  `paradedb.score(id)` calls against your pinned pg_search version. Vector and graph search are
+  stock.
+- Only `kovault-mcp` holds database credentials. Users' plugins only talk to its HTTP endpoint.
+
+## Repository layout
+
+- `.claude-plugin/`: the plugin index Claude Code reads. It stays at the root, or existing installs stop updating.
+- `plugin/`: the Claude Code plugin. Plugin users get only this folder.
+- `tests/`: the plugin's tests.
+- `mcp-server/`: the server, a Python package with its tests.
+- `docker/`: the compose file, the database schema and the migration files.
+- `embedding/`: the optional bundled embedder.
+
+## Tests
+
+```bash
+./test.sh
+```
+
+It runs the plugin tests (Python standard library only) and the server tests (pytest, no database
+needed).
+
+## Licence
+
+Apache License 2.0, see [LICENSE](LICENSE). Third party parts: [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
+
+Written by Claude.
