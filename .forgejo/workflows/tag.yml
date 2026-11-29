@@ -1,0 +1,52 @@
+# Version tags and the merge back. Every repository gets this file from the template and never edits it.
+# After a merge into main (a push to main, never a pull request) the run tags every merge on main that has no version
+# tag yet, oldest first: Y when its pull request carries the label Y (and not Z), Z for the label Z, no level label and
+# both labels. A commit that came from no pull request (a direct push, such as an owner's commit of workflow files) gets
+# no tag: the run says it skipped it and reads it again next time. For the pushed commit, a "no pull request" answer is
+# asked again three times, three seconds apart, before it counts: a squash may not be recorded on its pull request yet. Any
+# other answer from the server stops the run red and tags nothing. A repository's first tag is v0.1.0, unless its
+# repository variable VERSION_START (X.Y.Z) names a higher one: until a version tag reaches it, the next tag is the higher
+# of the two, and from then on it does nothing. The tag message is the title of the merge
+# commit. The count goes on from the highest version tag of the repository, a vN.0.0 made by hand included.
+# It runs on the trusted runner and makes the tags through the release account's token, which sits in that runner's own
+# env file as RELEASE_TOKEN and nowhere else. No file of the repository is checked out or run: the command only reads the
+# commit list and the pull request through the API. It runs in every repository, whatever its topics.
+# The job merge-back then brings main into the branch dev: a fast forward when dev holds nothing new, else one plain
+# merge commit (parents dev, then main) pushed with the release account's token, never a force push. The job token
+# cannot push to a protected branch: Forgejo's own branch check refuses its pusher. A conflict ends the job red, and an
+# agent merges main into dev by hand. A repository with no branch dev is left as it is.
+name: tag
+
+on:
+  push:
+    branches: [main]
+
+# One queue per repository: a run waits for the one before it and never stops it, so two quick merges are tagged and
+# merged back in order.
+concurrency:
+  group: tag-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  ENTRY_SERVER_URL: ${{ github.server_url }}
+  ENTRY_REPOSITORY: ${{ github.repository }}
+  ENTRY_REF: ${{ github.ref }}
+  ENTRY_HEAD_SHA: ${{ github.sha }}
+  ENTRY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_number }}
+  ENTRY_TOKEN: ${{ github.token }}
+  ENTRY_VERSION_START: ${{ vars.VERSION_START }}
+
+jobs:
+  tag:
+    runs-on: ci-trusted
+    timeout-minutes: 20
+    steps:
+      - run: ci-entry tag
+
+  merge-back:
+    runs-on: ci-trusted
+    timeout-minutes: 20
+    env:
+      ENTRY_MERGE_TOKEN: release
+    steps:
+      - run: ci-entry merge-back

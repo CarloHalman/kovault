@@ -1,0 +1,49 @@
+# Nightly hole lookups. Every repository gets this file from the template and never edits it.
+# Once a night (the cron line below, in UTC, names the time and nowhere else is it written) and whenever someone starts it by
+# hand (with the input force), on main only: the dependency hole lookup over the whole repository and the
+# image scan of the images its Dockerfiles and compose files name. It runs only when main changed since the last run: a main
+# head that has its nightly result already ends the run green, saying skipped, and posts nothing. The result is the commit
+# status ci-checks/nightly on the head commit of main: a hole is a warning (status success, text starting "warning: ", the
+# run stays green), a lookup that could not run is check broke (status error, the run ends red). Nothing reads the status
+# yet and nothing blocks.
+# A repository with the topic guard-docker also gets its Dockerfiles built (at most four, each within six minutes) with the
+# Docker of the job's runner slot, and each built image scanned: the packages a Dockerfile installs on top of its base. The
+# result is in the same status. A Dockerfile that does not build is said as not scanned, never as a failure.
+# It runs on the untrusted runner: the image scan fetches and reads images that the repository names, the builds run the
+# repository's own code (no token, no build argument reaches them), and the trusted runner holds tokens and takes nothing from a
+# repository. The job holds no token but the job token that sets the status.
+# The job image is not named here: the runner label ci-untrusted maps to it.
+name: nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Run again although the head of main has its nightly result (true or false)'
+        type: string
+        required: false
+        default: 'false'
+
+# One queue per repository: a run waits for the one before it and never stops it, so the second of two quick starts sees the
+# first one's result and skips.
+concurrency:
+  group: nightly-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  ENTRY_SERVER_URL: ${{ github.server_url }}
+  ENTRY_REPOSITORY: ${{ github.repository }}
+  ENTRY_REF: ${{ github.ref }}
+  ENTRY_HEAD_SHA: ${{ github.sha }}
+  ENTRY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_number }}
+  ENTRY_TOKEN: ${{ github.token }}
+  ENTRY_FORCE: ${{ github.event.inputs.force }}
+
+jobs:
+  nightly:
+    runs-on: ci-untrusted
+    timeout-minutes: 20
+    steps:
+      - run: ci-entry nightly

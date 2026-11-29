@@ -1,0 +1,32 @@
+# The light round on the branch dev. Every repository gets this file from the template and never edits it.
+# Agents push to dev freely; each push runs lint of the files changed since the merge base with main and the
+# repository's test.sh, in one job, and posts one status, ci-checks/dev, on the pushed commit. When it fails, the status
+# text names the place and reason of the first failure. The secret scan is the
+# server hook's, on the push itself. The name differs from ci-checks/summary, so a light pass never satisfies main's
+# protection. Other branches run nothing.
+name: dev
+
+on:
+  push:
+    branches: [dev]
+
+# A newer push to dev stops the run of the push before it.
+concurrency:
+  group: dev-${{ github.repository }}
+  cancel-in-progress: true
+
+env:
+  ENTRY_SERVER_URL: ${{ github.server_url }}
+  ENTRY_REPOSITORY: ${{ github.repository }}
+  ENTRY_REF: ${{ github.ref }}
+  ENTRY_HEAD_SHA: ${{ github.sha }}
+  ENTRY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_number }}
+  ENTRY_TOKEN: ${{ github.token }}
+
+jobs:
+  light:
+    # Lint and test.sh as user ci, test.sh with an empty environment, as the jobs of checks.yml run them.
+    runs-on: ci-untrusted
+    timeout-minutes: 20
+    steps:
+      - run: ci-entry light

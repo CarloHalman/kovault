@@ -1,0 +1,131 @@
+# Pull request checks, the heavy round before a merge into main. Every repository gets this file from the template and
+# never edits it. Each step is one call to ci-entry: it clones the repository, reads the repository topics and runs the
+# checks those topics switch on. The check jobs post no status: each hands the state, text and lines of its checks to the
+# report job as its job output. The report job writes the one comment and posts ci-checks/summary, the only status of the
+# pull request and the one that main's protection asks for. The job image is not named here: the runner label
+# ci-untrusted maps to it. The trusted jobs run on the host of the trusted runner, where ci-entry comes from the runner's
+# tools folder.
+# The check steps carry continue-on-error: Forgejo hands the outputs of a job that failed to no other job, and the
+# report job needs them. A check whose job left no output counts as broke. The report job ends nonzero when the result
+# is not a pass, so the run is red exactly when the summary is.
+# The first job, start, sets ci-checks/summary of the head to pending, and every other check job waits for it: a green
+# summary of an earlier run stands only until start runs, and no code of the repository has run yet at that point. If
+# start fails, the check jobs are skipped and the report job ends the run as broke. The report job posts nothing when a
+# newer run of this workflow exists for the head (it reads the run list with the job token), and error when it cannot
+# tell.
+# It runs again on a label, title or description change (labeled, unlabeled, edited): the checklist reads the labels and
+# the title, the rescans the title and the description, and every check runs again with them.
+# A pull request opened with its label would run twice, once for opened and once for labeled. The run for opened skips
+# its start job when the pull request already has a label, and with it every other job (they wait for start), the report
+# job included: the labeled run does the work, and the skipped run shows no red mark. A pull request opened with no label
+# runs for opened as usual.
+name: checks
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+# A new push or a new label stops the run before it.
+concurrency:
+  group: checks-${{ github.repository }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  ENTRY_SERVER_URL: ${{ github.server_url }}
+  ENTRY_REPOSITORY: ${{ github.repository }}
+  ENTRY_PR: ${{ github.event.pull_request.number }}
+  ENTRY_BASE_REF: ${{ github.event.pull_request.base.ref }}
+  ENTRY_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  ENTRY_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  ENTRY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_number }}
+  ENTRY_TOKEN: ${{ github.token }}
+
+jobs:
+  start:
+    # Sets ci-checks/summary to pending before any check runs. Only a trusted job posts it.
+    if: github.event.action != 'opened' || toJSON(github.event.pull_request.labels) == '[]'
+    runs-on: ci-trusted
+    timeout-minutes: 20
+    steps:
+      - run: ci-entry start
+
+  trusted-checks:
+    # Checks that only read files, with fixed config.
+    runs-on: ci-trusted
+    needs: [start]
+    timeout-minutes: 20
+    outputs:
+      detail: ${{ steps.entry.outputs.detail }}
+    steps:
+      - id: entry
+        continue-on-error: true
+        run: ci-entry run trusted
+
+  rescans:
+    # The secrets rescan and the personal data rescan: every new commit, the title, the description and the
+    # branch name of the pull request (for a pull request from dev the personal rescan reads the squash commit
+    # in place of the commits), for the repositories whose topics switch them on (none: both). It reads
+    # the names list with a token that only the trusted runner's env file holds.
+    runs-on: ci-trusted
+    needs: [start]
+    timeout-minutes: 20
+    outputs:
+      detail: ${{ steps.entry.outputs.detail }}
+    steps:
+      - id: entry
+        continue-on-error: true
+        run: ci-entry run rescans
+
+  untrusted-checks:
+    # Lint: runs ruff and shellcheck on the repository's files.
+    runs-on: ci-untrusted
+    needs: [start]
+    timeout-minutes: 20
+    outputs:
+      detail: ${{ steps.entry.outputs.detail }}
+    steps:
+      - id: entry
+        continue-on-error: true
+        run: ci-entry run untrusted
+
+  tests:
+    # The repository's test.sh, as user ci with an empty environment. It runs at the same time as the
+    # other jobs: nothing in it depends on their result, and the agent sees every result in one round.
+    runs-on: ci-untrusted
+    needs: [start]
+    timeout-minutes: 20
+    outputs:
+      detail: ${{ steps.entry.outputs.detail }}
+    steps:
+      - id: entry
+        continue-on-error: true
+        run: ci-entry tests
+
+  checklist:
+    # title-prefix and checklist (README sections, one level label), for a repository with the topic review. Reads the pull
+    # request and the README through the API when it runs; no repository code runs.
+    runs-on: ci-trusted
+    needs: [start]
+    timeout-minutes: 20
+    outputs:
+      detail: ${{ steps.entry.outputs.detail }}
+    steps:
+      - id: entry
+        continue-on-error: true
+        run: ci-entry run checklist
+
+  report:
+    # Works the summary out from the outputs of the other jobs, writes the one comment, posts ci-checks/summary last.
+    needs: [start, trusted-checks, rescans, untrusted-checks, tests, checklist]
+    if: always() && needs.start.result != 'skipped'
+    runs-on: ci-trusted
+    timeout-minutes: 20
+    env:
+      ENTRY_DETAIL_TRUSTED: ${{ needs.trusted-checks.outputs.detail }}
+      ENTRY_DETAIL_RESCANS: ${{ needs.rescans.outputs.detail }}
+      ENTRY_DETAIL_UNTRUSTED: ${{ needs.untrusted-checks.outputs.detail }}
+      ENTRY_DETAIL_TESTS: ${{ needs.tests.outputs.detail }}
+      ENTRY_DETAIL_CHECKLIST: ${{ needs.checklist.outputs.detail }}
+    steps:
+      - run: ci-entry report
