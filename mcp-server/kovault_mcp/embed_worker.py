@@ -90,10 +90,17 @@ def run(db, embedder_factory, stop: threading.Event,
             stop.wait(poll)
 
 
-def start(db, embedder_factory, poll: float = 3.0) -> threading.Event:
-    """Spawn the worker as a daemon thread (dies with the process). Returns its stop Event."""
+def start(db, embedder_factory, poll: float = 3.0, batch: int = 8,
+          max_retries: int = 3) -> threading.Event:
+    """Spawn the worker as a daemon thread (dies with the process). Returns its stop Event.
+
+    Every tuning knob is a parameter so the caller can pass what the operator put in settings.
+    They used to stop at `poll`, which meant `embed_worker.batch` was a setting you could edit and
+    nothing would read: the hardcoded 32 always won, and 32 rows of long text against a CPU-served
+    model cannot finish inside the HTTP timeout, so the worker retried the same batch forever."""
     stop = threading.Event()
-    threading.Thread(target=run, args=(db, embedder_factory, stop), kwargs={"poll": poll},
+    threading.Thread(target=run, args=(db, embedder_factory, stop),
+                     kwargs={"poll": poll, "batch": batch, "max_retries": max_retries},
                      name="kovault-embed-worker", daemon=True).start()
-    log.info("embed worker started (poll=%ss)", poll)
+    log.info("embed worker started (poll=%ss, batch=%s, max_retries=%s)", poll, batch, max_retries)
     return stop

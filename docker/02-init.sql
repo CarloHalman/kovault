@@ -18,10 +18,14 @@ INSERT INTO settings (key, value) VALUES
   ('rrf_k',          '60'),
   ('ladder_chunks',  '{"r": 0.70, "floor": 3, "cap": 9}'),
   ('ladder_pages',   '{"r": 0.75, "floor": 1, "cap": 6}'),
-  ('embedding',      '{"model": "qwen3-embedding:8b", "endpoint": "http://embedding:11434", "dims": 4000}'),
+  -- `timeout` is the per-request HTTP timeout for the endpoint, in seconds, and has to cover a
+  -- whole worker batch rather than one row. CPU-served models need minutes where a GPU needs
+  -- seconds; too short and the worker retries the same batch forever instead of draining.
+  ('embedding',      '{"model": "qwen3-embedding:8b", "endpoint": "http://embedding:11434", "dims": 4000, "timeout": 300}'),
   -- Background embed worker. Seeded so an admin can actually see and tune it; it used to exist
   -- only as a Python fallback, which meant the knobs were invisible from the settings table.
-  ('embed_worker',   '{"enabled": true, "poll_seconds": 3, "batch": 32, "max_retries": 3}'),
+  -- `batch` is rows per request, sized for the slowest plausible endpoint rather than the fastest.
+  ('embed_worker',   '{"enabled": true, "poll_seconds": 3, "batch": 8, "max_retries": 3}'),
   -- Server-side gate for the raw read-only `sql` tool (B2). OFF by default: it is a debugging
   -- aid, and the gate has to live here rather than in a client hook a non-plugin caller skips.
   ('debug',          'false')

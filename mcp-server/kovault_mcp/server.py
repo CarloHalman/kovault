@@ -129,10 +129,12 @@ def db() -> Database:
 
 def _embedder() -> EmbeddingClient:
     s = db().settings()["embedding"]
-    key = (s["endpoint"], s["model"], int(s.get("dims", 4000)))
+    # `timeout` is part of the cache key: raising it in settings has to produce a NEW client, not
+    # hand back a cached one still holding the old httpx timeout.
+    key = (s["endpoint"], s["model"], int(s.get("dims", 4000)), float(s.get("timeout", 300)))
     c = _EMBED_CACHE.get(key)
     if c is None:
-        c = EmbeddingClient(endpoint=key[0], model=key[1], dims=key[2])
+        c = EmbeddingClient(endpoint=key[0], model=key[1], dims=key[2], timeout=key[3])
         _EMBED_CACHE[key] = c
     return c
 

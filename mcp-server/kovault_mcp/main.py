@@ -37,7 +37,10 @@ def main() -> None:
     if os.getenv("KOVAULT_EMBED_WORKER", "1") != "0":     # background embedding drain (F6)
         s = server.db().settings().get("embed_worker") or {}
         if s.get("enabled", True):
-            embed_worker.start(server.db(), server._embedder, poll=float(s.get("poll_seconds", 3)))
+            embed_worker.start(server.db(), server._embedder,
+                               poll=float(s.get("poll_seconds", 3)),
+                               batch=int(s.get("batch", 8)),
+                               max_retries=int(s.get("max_retries", 3)))
     tokens = cfg.auth_tokens
     _warn_if_open(tokens, cfg)
     log = logging.getLogger("kovault_mcp")

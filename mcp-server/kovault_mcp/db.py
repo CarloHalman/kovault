@@ -22,8 +22,14 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # row is missing, so a mismatch means the server silently talks to a different endpoint than
     # the one the operator configured. `http://embedding:8080` sat here for months and pointed at
     # nothing; tests/test_deploy_config.py now fails if the two drift again.
-    "embedding": {"model": "qwen3-embedding:8b", "endpoint": "http://embedding:11434", "dims": 4000},
-    "embed_worker": {"enabled": True, "poll_seconds": 3, "batch": 32, "max_retries": 3},
+    # `timeout` is the per-request HTTP timeout for the embedding endpoint, in seconds. It has to
+    # cover a whole worker batch, not one row: a CPU-served model needs minutes where a GPU needs
+    # seconds, and a timeout that is too short makes the worker retry the same batch forever.
+    "embedding": {"model": "qwen3-embedding:8b", "endpoint": "http://embedding:11434", "dims": 4000,
+                  "timeout": 300},
+    # `batch` is rows per endpoint request. Sized for the slowest plausible endpoint rather than
+    # the fastest: 32 rows of long text cannot finish inside any sane timeout on CPU.
+    "embed_worker": {"enabled": True, "poll_seconds": 3, "batch": 8, "max_retries": 3},
     "debug": False,   # server-side gate for the raw `sql` tool (B2). Off unless an admin says so.
 }
 
