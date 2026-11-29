@@ -241,4 +241,4 @@ needed).
 
 Apache License 2.0, see [LICENSE](LICENSE). Third party parts: [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
 
-Written by Claude.
+Written by Claude Opus 5.5 and earlier Claude models.
