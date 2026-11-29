@@ -25,20 +25,22 @@ class EmbeddingClient:
     def close(self) -> None:
         self._client.close()
 
-    def _raw(self, text: str) -> list[float]:
+    def _raw(self, text: str, timeout: float | None = None) -> list[float]:
+        kw = {"timeout": timeout} if timeout is not None else {}
         resp = self._client.post(
             f"{self.endpoint}/v1/embeddings",
-            json={"input": text, "model": self.model},
+            json={"input": text, "model": self.model}, **kw,
         )
         resp.raise_for_status()
         return resp.json()["data"][0]["embedding"]
 
-    def _raw_many(self, texts: list[str]) -> list[list[float]]:
+    def _raw_many(self, texts: list[str], timeout: float | None = None) -> list[list[float]]:
         """Embed a whole batch in ONE request. The OpenAI wire format returns a `data` list with a
         per-item `index`; sort by it rather than trusting positional order."""
+        kw = {"timeout": timeout} if timeout is not None else {}
         resp = self._client.post(
             f"{self.endpoint}/v1/embeddings",
-            json={"input": texts, "model": self.model},
+            json={"input": texts, "model": self.model}, **kw,
         )
         resp.raise_for_status()
         data = sorted(resp.json()["data"], key=lambda d: d.get("index", 0))
@@ -51,13 +53,15 @@ class EmbeddingClient:
         norm = math.sqrt(sum(x * x for x in v)) or 1.0
         return [x / norm for x in v]
 
-    def embed(self, text: str) -> str:
-        """Return a pgvector literal '[a,b,c]' truncated/normalised to `dims`."""
-        vec = self._mrl_normalise(self._raw(text), self.dims)
+    def embed(self, text: str, timeout: float | None = None) -> str:
+        """Return a pgvector literal '[a,b,c]' truncated/normalised to `dims`. `timeout` overrides
+        the client's own for this one call (search uses a short one)."""
+        vec = self._mrl_normalise(self._raw(text, timeout), self.dims)
         return "[" + ",".join(repr(x) for x in vec) + "]"
 
-    def embed_many(self, texts: list[str]) -> list[str]:
+    def embed_many(self, texts: list[str], timeout: float | None = None) -> list[str]:
         """Batch variant of embed() — one endpoint round-trip for the whole list, results aligned
-        to the input order. Used by the background embed worker."""
+        to the input order. Used by the background embed worker. `timeout` overrides the
+        client's own for this one call."""
         return ["[" + ",".join(repr(x) for x in self._mrl_normalise(v, self.dims)) + "]"
-                for v in self._raw_many(texts)]
+                for v in self._raw_many(texts, timeout)]

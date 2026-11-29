@@ -13,6 +13,11 @@ from __future__ import annotations
 
 from .timestamps import words_datetime
 
+# The embedder reads at most 4,096 tokens and drops the rest without an error. 12,000 characters
+# stays under that for English and Dutch text, so cutting here loses nothing from the vector and
+# keeps every request small enough for a CPU embedder.
+MAX_EMBED_CHARS = 12_000
+
 
 def _join(parts) -> str:
     """Join non-empty parts with newlines, skipping null/blank fields."""
@@ -60,6 +65,6 @@ COMPOSERS = {
 
 
 def compose(table: str, row: dict) -> str:
-    """Compose embedding text for a searchable table's row."""
+    """Compose embedding text for a searchable table's row, cut to its first MAX_EMBED_CHARS."""
     composer, _col = COMPOSERS[table]
-    return composer(row)
+    return composer(row)[:MAX_EMBED_CHARS]

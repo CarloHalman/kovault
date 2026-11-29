@@ -518,6 +518,23 @@ def _bm25_terms(terms: list[str]) -> str:
     return " OR ".join(f'"{esc(t)}"' for t in terms if t.strip())
 
 
+# How long a ranked lookup waits for the embedder to embed its query. The embedder is shared with
+# the background worker; when it is busy, search goes on without the vector signal instead of
+# hanging until the MCP client gives up.
+QUERY_EMBED_TIMEOUT = 12.0
+
+
+def _query_vector(text: str) -> tuple[str | None, str | None]:
+    """Embed a lookup query within QUERY_EMBED_TIMEOUT. Returns (vector, None), or (None, note)
+    when the embedder is slow or down, so the lookup ranks by keyword, trigram and graph only."""
+    try:
+        return _embedder().embed(text, timeout=QUERY_EMBED_TIMEOUT), None
+    except Exception as e:                       # noqa: BLE001 — any embedder trouble degrades, never fails
+        log.warning("lookup: query embedding skipped after %ss: %s", QUERY_EMBED_TIMEOUT, e)
+        return None, (f"note: the embedder did not answer within {QUERY_EMBED_TIMEOUT:g}s; "
+                      "ranked by keyword, trigram and graph only")
+
+
 def _vector_hits(table: str, qvec: str) -> dict[str, dict]:
     meta = _SEARCH[table]
     if table == "headers":
@@ -965,7 +982,7 @@ def lookup(
 
     inc_bm = _bm25_terms(include)
     exc_bm = _bm25_terms(exclude)
-    qvec = _embedder().embed(" ".join(include)) if include else None
+    qvec, vec_note = _query_vector(" ".join(include)) if include else (None, None)
     qnorm = se.normalize_term(" ".join(include)) if include else ""   # F2 trigram query form
     graph = _graph_points(include, exclude)
 
@@ -1037,6 +1054,8 @@ def lookup(
         out += _pages_index(
             [c for c in cand.values() if c["kind"] == "header"], k, settings, scores)
     out.append(f"\nhits: {len(cand)}")            # total candidates before the cutoff ladder (F3)
+    if vec_note:
+        out.append(vec_note)
     return "\n".join(out)
 
 
@@ -2213,6 +2232,10 @@ def janitor(flags: list[str] | None = None) -> str:
     for p in diag["duplicate_groups_name"]:
         report.append(f'Duplicate? name similarity {p["pct"]}%: "{p["name_a"]}" ({p["id_a"]}, '
                       f'{p["size_a"]} members) / "{p["name_b"]}" ({p["id_b"]}, {p["size_b"]} members)')
+    if diag.get("embed_given_up"):
+        report.append(f"Embedding given up on {len(diag['embed_given_up'])} row(s), too slow for "
+                      "the embedder even on a retry; split or shorten them: " + ", ".join(
+                          f'{g["title"]} ({g["table"]} {g["id"]})' for g in diag["embed_given_up"]))
     if diag["orphan_task_sample"]:
         shown = len(diag["orphan_task_sample"])
         report.append(f"Orphan tasks (showing {shown} of {diag['orphan_tasks']}): " + ", ".join(
@@ -2408,7 +2431,27 @@ def _janitor_diagnose() -> dict:
     return {"stale_embeddings": stale, "trashed_pages": trashed,
             "dangling_header_links": dangling, "redundant_blocks": redundant,
             "duplicate_groups_content": dup_content, "duplicate_groups_name": dup_name,
-            "orphan_tasks": orphan_tasks, "orphan_task_sample": orphan_sample}
+            "orphan_tasks": orphan_tasks, "orphan_task_sample": orphan_sample,
+            "embed_given_up": _embed_given_up()}
+
+
+def _embed_given_up() -> list[dict]:
+    """Rows the embed worker gave up on (its janitor_reports rows with given_up) that are still
+    unembedded and unedited since. Editing such a row queues it again, so it drops off this list."""
+    out = []
+    for r in db().query(
+            "SELECT counts->>'table' AS t, counts->>'id' AS id, max(created_at) AS at "
+            "FROM janitor_reports WHERE 'embed-worker' = ANY(flags) "
+            "AND counts->>'given_up' = 'true' GROUP BY 1, 2 ORDER BY 3"):
+        if r["t"] not in et.COMPOSERS:
+            continue
+        row = db().query_one(
+            f"SELECT title FROM {r['t']} WHERE id = %s AND trashed_at IS NULL "
+            f"AND (embedded_at IS NULL OR embedded_at < updated_at) AND updated_at <= %s",
+            (r["id"], r["at"]))
+        if row:
+            out.append({"table": r["t"], "id": _short_id(r["id"]), "title": row["title"]})
+    return out
 
 
 def _janitor_embed(cur, user: str) -> int:
