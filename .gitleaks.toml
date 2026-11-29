@@ -1,0 +1,152 @@
+# gitleaks rules for every repository made from this template.
+#
+# The guard hook on the Forgejo server runs these rules on every push, sorted by the
+# repository's topics:
+#   guard-secrets   the gitleaks default rules for keys and tokens, url-password, secret-file
+#   guard-personal  ipv4, ipv6, email, personal-file, plus the name and local-path rules
+#   guard-security  checked by the hook itself, not by gitleaks
+#
+# Names of people and local folder paths are found too, but those rules hold private values,
+# so they are not in this file. The hook keeps them in its own config and adds them at
+# scan time.
+#
+# An exception goes through a pull request that changes a rule allowlist here. A fingerprint
+# in .gitleaksignore holds the commit id and line number, so it stops matching after a squash
+# merge or an edit above the line.
+#
+# A branch can weaken its own scan through this file, .gitleaksignore or a gitleaks:allow
+# comment. The hook therefore reads this file and .gitleaksignore from main and ignores those
+# comments: gitleaks git --config <main copy> --gitleaks-ignore-path <main copy> --ignore-gitleaks-allow
+#
+# gitleaks git skips binary files completely, so the hook checks binary files on its own.
+#
+# Go regular expressions have no lookahead, so a rule that must stand alone takes the text
+# glued to it into the match and a rule allowlist drops those.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "ipv4"
+description = "A real IPv4 address"
+# Any text before or after the four numbers counts (dump-<ip>.sql, <ip>.nip.io, HOST_<ip>, ip<ip>, <ip>_backup),
+# except more dotted numbers (1.2.3.4.5 is no address) and digits or a dot right before.
+# The match also holds a version call (AssemblyVersion("..."), Version: ...), which the second list drops.
+# A four part number is an address or a version, and only its words tell which: v2.4.1.1 and the one line phrases
+# "Bump <name> from <version> to <version>" and "Update dependency <name> to v<version>" are versions; every other
+# four part number counts as an address.
+regex = '''(?m)(?:^|[^\d.\n]|[A-Za-z_]\.|(?i:version)[ \t]*[(=:>][ \t]*["']?)(\d+(?:\.\d+){3}(?:\.\d[\w.]*)?)'''
+secretGroup = 1
+
+[[rules.allowlists]]
+description = "Not an address, or an allowed one"
+regexes = [
+    # more dotted numbers, such as 1.2.3.4.5
+    '''^\d+(?:\.\d+){3}\.\d''',
+    # no host has an address that starts with 0 (0.12.0.1 is a version, 0.0.0.0 is the unspecified address)
+    '''^0\.''',
+    # an octet above 255 or with four digits
+    '''(?:^|\.)(?:25[6-9]|2[6-9]\d|[3-9]\d\d|\d{4,})(?:\.|$)''',
+    # documentation ranges, loopback, link local, multicast
+    '''^192\.0\.2\.''',
+    '''^198\.51\.100\.''',
+    '''^203\.0\.113\.''',
+    '''^127\.''',
+    '''^169\.254\.''',
+    '''^2(?:2[4-9]|3\d)\.''',
+    # a network address (browser versions such as Chrome/N.0.0.0, assembly versions)
+    '''\.0\.0$''',
+    # netmasks, 0.0.0.0 and the broadcast address
+    '''^(?:255\.255\.255\.(?:0|128|192|224|240|248|252|254|255)|255\.255\.(?:0|128|192|224|240|248|252|254)\.0|255\.(?:0|128|192|224|240|248|252|254)\.0\.0|(?:0|128|192|224|240|248|252|254)\.0\.0\.0)$''',
+]
+
+[[rules.allowlists]]
+description = "A version call"
+regexTarget = "match"
+regexes = ['''(?i)^version[ \t]*[(=:>]''']
+
+[[rules.allowlists]]
+description = "A version with a v in front (v2.4.1.1): an address is never written that way"
+regexTarget = "match"
+regexes = ['''^[vV]\d''']
+
+[[rules.allowlists]]
+description = "A version bump in the words of Dependabot and Renovate (Bump libfoo from 2.4.1.0 to 2.4.1.1, Update dependency libfoo to v2.4.1.1)"
+regexTarget = "line"
+regexes = [
+    '''(?i)\b(?:bump|update|upgrade)\s+(?:dependency\s+)?\S+\s+from\s+v?\d+(?:\.\d+)+\S*\s+to\s+v?\d+(?:\.\d+)+''',
+]
+
+[[rules]]
+id = "ipv6"
+description = "A real IPv6 address, also glued to any number of labels such as host: or foo:bar:"
+regex = '''(?m)(?:^|[^\w:\[\n]|(?:^|[^\w)\]\n])\[)(?:(?:[0-9A-Fa-f]{1,4}:)*(?:[\w.]*[G-Zg-z_][\w.]*|[0-9A-Fa-f]{5,}):)*((?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){7}\b|[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6}::[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,5}\b|[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){1,6}::\B|::[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){1,6}\b)(?:\.\w[\w.]*|:[\w:][\w:.]*)?)'''
+secretGroup = 1
+
+[[rules.allowlists]]
+description = "Not an address, or an allowed one"
+regexes = [
+    # an IPv4 tail, a numeric tail, or more groups than an address has
+    '''\.\d''',
+    '''^(?:[0-9A-Fa-f]{1,4}:){8}''',
+    # letters only and at most two groups (Face::add, dead::beef in code)
+    '''^:{0,2}[A-Fa-f]{1,4}(?::{1,2}[A-Fa-f]{1,4})?:{0,2}(?:\.[^\d]*)?$''',
+    # letters only with two :: (scope paths in code; an address has one)
+    '''^[A-Fa-f:]*::[A-Fa-f:]*::[A-Fa-f:]*$''',
+    # documentation range, unspecified, loopback, link local, multicast
+    '''(?i)^2001:0{0,3}db8:''',
+    '''^[0:]+$''',
+    '''^[0:]*:0{0,3}1$''',
+    '''(?i)^fe[89ab][0-9a-f]:''',
+    '''(?i)^ff[0-9a-f]{2}:''',
+]
+
+[[rules]]
+id = "email"
+description = "An email address"
+regex = '''(?i)(?:^|[^\w.%+-])([a-z0-9._%+-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,})\b'''
+secretGroup = 1
+
+[[rules.allowlists]]
+description = "Placeholder domains, git remotes and image names"
+regexes = [
+    # domains kept for examples and tests
+    '''(?i)@(?:[\w-]+\.)*example(?:\.(?:com|net|org))?$''',
+    '''(?i)@(?:[\w-]+\.)*(?:invalid|test|localhost)$''',
+    # an SSH remote such as git@host:owner/repo
+    '''(?i)^git@''',
+    # an image for high density screens, such as icon@2x.png
+    '''(?i)@\d+(?:\.\d+)?x\.(?:png|jpe?g|gif|webp|svg|avif)$''',
+    # the address of Claude Code's co-author trailer: it belongs to no person (no other no reply address counts)
+    '''(?i)^noreply@anthropic\.com$''',
+]
+
+[[rules.allowlists]]
+description = "A decorator after an escaped newline, tab or carriage return in JSON (\\n@mcp.tool): the escape letter is no local part"
+regexTarget = "match"
+regexes = ['''^\\[nrt]@''']
+
+[[rules]]
+id = "url-password"
+description = "A password inside a URL, such as postgres://user:password@host"
+regex = '''[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@]*:([^\s/@]+)@[^\s/@]'''
+secretGroup = 1
+
+[[rules.allowlists]]
+description = "Placeholders"
+regexes = ['''(?i)^(?:\$\{?\w+\}?|\{\{?[A-Za-z_][\w.]*\}\}?|<[^>]+>|\*+|x+|pass(?:word)?|secret|changeme)$''']
+
+[[rules]]
+id = "secret-file"
+# .p12 and .pfx are left out: the default rule pkcs12-file finds them.
+description = "A file that holds secrets: settings with passwords, keys, credentials"
+path = '''(?i)(?:^|/)(?:\.env(?:\.[^/]+)?|[^/]+\.(?:pem|key|jks|keystore|kdbx|ppk)|id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?|\.netrc|\.pgpass|\.envrc|\.git-credentials|\.?credentials\.json|\.claude\.json)$'''
+
+[[rules.allowlists]]
+description = "Templates for a settings file, with placeholder values"
+paths = ['''(?i)(?:^|/)\.env\.(?:example|sample|template)$''']
+
+[[rules]]
+id = "personal-file"
+description = "A file that stays local: handoffs, plans in progress, local settings, transcripts"
+path = '''(?i)(?:^|/)(?:(?:\.claude/.+|transcripts?/.+|subagents/.+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|answers)\.jsonl|claude\.local\.md|settings\.local\.json|handoff\.md|decision-log\.md|handoffs/.+|planning/.+|\.claude/worktrees/.+)$'''
