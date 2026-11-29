@@ -40,10 +40,14 @@ The server also needs an embedding endpoint: see step 3 of [Server install](#ser
 Then in Claude Code:
 
 ```
-/plugin marketplace add https://github.com/CarloHalman/kovault
+/plugin marketplace add https://raw.githubusercontent.com/CarloHalman/kovault/main/.claude-plugin/marketplace.json
 /plugin install kovault@kovault
 /kovault:setup
 ```
+
+The first line downloads only the plugin index, and the install fetches only the `plugin/`
+folder, so the server code never lands on your machine. An install made earlier with
+`/plugin marketplace add https://github.com/CarloHalman/kovault` keeps working and updating.
 
 Give setup the endpoint `http://127.0.0.1:8000/mcp` and the token from
 `docker/secrets/kovault_auth_token.txt`. Setup writes a test entry and confirms it becomes
