@@ -7,9 +7,11 @@
 # PIN THIS before production. Pick a tag built on Postgres 16 from https://hub.docker.com/r/paradedb/paradedb/tags
 FROM paradedb/paradedb:0.24.1-pg16
 
-# First boot runs these in name order (standard postgres entrypoint):
-#   01-schema.sql (extensions + full schema) then 02-init.sql (settings seed).
-COPY 01-schema.sql 02-init.sql /docker-entrypoint-initdb.d/
+# First boot runs only 01-build.sh from the init folder. It fills the embedding model and width
+# (KOVAULT_EMBED_MODEL, KOVAULT_EMBED_DIMS) into the two SQL files kept in /kovault-sql/, then runs
+# 01-schema.sql (extensions + full schema) and 02-init.sql (settings seed) in that order.
+COPY 01-schema.sql 02-init.sql /kovault-sql/
+COPY 01-build.sh /docker-entrypoint-initdb.d/
 
 # ---------------------------------------------------------------------------------------
 # ALTERNATIVE — compile all extensions from source on postgres:16, incl. Apache AGE.

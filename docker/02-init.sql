@@ -10,9 +10,10 @@
 -- server the kovault-mcp CONTAINER can reach. The default is the bundled ../embedding/ service
 -- over the shared kovault-net — no host port, so nothing else on the network can use your GPU.
 -- Point it anywhere else (an Ollama you already run, another box) and it just works, as long as
--- the model emits AT LEAST 4000 dimensions: the schema is halfvec(4000) and the client only
--- MRL-truncates DOWN, so a smaller model produces a vault that accepts writes and never becomes
--- searchable. Swap models by repointing here, then /janitor -embed to re-embed everything.
+-- the model emits the width chosen at install time: the schema is halfvec(N) and the client only
+-- MRL-truncates DOWN, so a model narrower than N produces a vault that accepts writes and never
+-- becomes searchable. Swap models by repointing here, then /janitor -embed to re-embed everything.
+-- __EMBED_MODEL__ and __EMBED_DIMS__ are filled in by 01-build.sh on first boot.
 -- Keep this row in step with DEFAULT_SETTINGS in mcp-server/kovault_mcp/db.py.
 INSERT INTO settings (key, value) VALUES
   ('rrf_k',          '60'),
@@ -21,7 +22,7 @@ INSERT INTO settings (key, value) VALUES
   -- `timeout` is the per-request HTTP timeout for the endpoint, in seconds, and has to cover a
   -- whole worker batch rather than one row. CPU-served models need minutes where a GPU needs
   -- seconds; too short and the worker retries the same batch forever instead of draining.
-  ('embedding',      '{"model": "qwen3-embedding:8b", "endpoint": "http://embedding:11434", "dims": 4000, "timeout": 300}'),
+  ('embedding',      '{"model": "__EMBED_MODEL__", "endpoint": "http://embedding:11434", "dims": __EMBED_DIMS__, "timeout": 300}'),
   -- Background embed worker. Seeded so an admin can actually see and tune it; it used to exist
   -- only as a Python fallback, which meant the knobs were invisible from the settings table.
   -- `batch` is rows per request, sized for the slowest plausible endpoint rather than the fastest.

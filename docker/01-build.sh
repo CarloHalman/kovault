@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# First boot only (the postgres entrypoint runs this from /docker-entrypoint-initdb.d/).
+# Fills the embedding model and vector width into the two SQL files, then runs them in order.
+# The values come from KOVAULT_EMBED_MODEL and KOVAULT_EMBED_DIMS (see .env.example).
+set -euo pipefail
+
+sql_dir=${KOVAULT_SQL_DIR:-/kovault-sql}
+model=${KOVAULT_EMBED_MODEL:-qwen3-embedding:0.6b}
+dims=${KOVAULT_EMBED_DIMS:-1024}
+
+case "$dims" in
+  ''|*[!0-9]*|0*) echo "KOVAULT_EMBED_DIMS must be a positive whole number, got '$dims'" >&2; exit 1 ;;
+esac
+case "$model" in
+  ''|*[!A-Za-z0-9._:/@-]*) echo "KOVAULT_EMBED_MODEL has characters that are not allowed: '$model'" >&2; exit 1 ;;
+esac
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+for f in 01-schema.sql 02-init.sql; do
+  sed -e "s|__EMBED_DIMS__|$dims|g" -e "s|__EMBED_MODEL__|$model|g" "$sql_dir/$f" > "$work/$f"
+  psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-kovault}" --dbname "${POSTGRES_DB:-kovault}" -f "$work/$f"
+done

@@ -19,9 +19,15 @@ EMBEDDING = Path(__file__).resolve().parents[2] / "embedding"
 NET = "kovault-net"
 
 
+def filled(sql: str) -> str:
+    """The SQL as 01-build.sh fills it on a default install, so the two files can be compared."""
+    emb = DEFAULT_SETTINGS["embedding"]
+    return sql.replace("__EMBED_DIMS__", str(emb["dims"])).replace("__EMBED_MODEL__", emb["model"])
+
+
 def seeded_settings() -> dict:
     """The rows 02-init.sql seeds, as Python — `('key', 'json literal')` pairs."""
-    sql = (DOCKER / "02-init.sql").read_text()
+    sql = filled((DOCKER / "02-init.sql").read_text())
     body = sql.split("INSERT INTO settings (key, value) VALUES", 1)[1].split("ON CONFLICT", 1)[0]
     return {k: json.loads(v) for k, v in re.findall(r"\(\s*'([^']+)'\s*,\s*'(.*?)'\s*\)", body)}
 
@@ -45,10 +51,10 @@ class TestSettingsDoNotDrift(unittest.TestCase):
         # long-dead :8080
         emb = DEFAULT_SETTINGS["embedding"]
         self.assertEqual(emb["endpoint"], f"http://embedding:11434")
-        self.assertEqual(emb["dims"], 4000)          # must equal the halfvec(N) in 01-schema.sql
+        self.assertEqual(emb["dims"], 1024)          # must equal the halfvec(N) in 01-schema.sql
 
     def test_the_schema_width_matches_the_configured_dims(self):
-        schema = (DOCKER / "01-schema.sql").read_text()
+        schema = filled((DOCKER / "01-schema.sql").read_text())
         widths = set(re.findall(r"halfvec\((\d+)\)", schema))
         self.assertEqual(widths, {str(DEFAULT_SETTINGS["embedding"]["dims"])})
 

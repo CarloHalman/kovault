@@ -60,11 +60,17 @@ simply send no header, which matches a server running open.
 
 Only if the backend is on this machine (otherwise ask them to confirm the endpoint over there).
 
-Ask whether they already run an embedding endpoint or want the bundled one:
+First ask which embedding model and vector width they want. Offer the default, `qwen3-embedding:0.6b`
+at 1024, which runs on a CPU. Tell them plainly that a bigger model buys discrimination on
+paraphrase heavy queries rather than speed, and that changing the model later means a full re-embed.
+Write the answers as `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in `docker/.env` before the
+database is first created: the vector columns are built at that width.
+
+Then ask whether they already run an embedding endpoint or want the bundled one:
 
 - **Own endpoint** — take its URL. It must be reachable *from inside the kovault-mcp container*.
 - **Bundled** — `cd embedding && docker compose up -d` and
-  `docker compose exec embedding ollama pull qwen3-embedding:8b`. Its endpoint is
+  `docker compose exec embedding ollama pull <model>`. Its endpoint is
   `http://embedding:11434` over the shared `kovault-net`; it publishes no host port on purpose.
 
 **Then probe the width — do not guess it from the model name.** A fine-tune or a quantised
@@ -75,7 +81,7 @@ and count what comes back. From the host, against the bundled service:
 docker compose -p kovault exec kovault-mcp python3 -c "
 import json,urllib.request
 req = urllib.request.Request('http://embedding:11434/v1/embeddings',
-    data=json.dumps({'model':'qwen3-embedding:8b','input':'kovault dimension probe'}).encode(),
+    data=json.dumps({'model':'<model>','input':'kovault dimension probe'}).encode(),
     headers={'Content-Type':'application/json'})
 print(len(json.load(urllib.request.urlopen(req, timeout=120))['data'][0]['embedding']))"
 ```
@@ -86,14 +92,15 @@ minute while the model loads.)
 
 Read the number:
 
-- **4000 or more** → good. Set the `embedding` setting with `"dims": 4000`; the client
-  MRL-truncates the extra and normalises. Nothing else to decide.
-- **Fewer than 4000** → **refuse it and say why.** The vector columns are `halfvec(4000)` in five
-  places plus the hnsw indexes, fixed when the schema was created, and the client only truncates
-  **down** — it cannot pad a short vector. A smaller model gives them a vault that accepts every
-  write and never becomes searchable, with no error anywhere. Point them at
-  `qwen3-embedding:8b` (4096). Changing the width instead means editing `01-schema.sql`, dropping
-  the database and re-ingesting everything; do not offer that here.
+- **At least the chosen width** → good. Set the `embedding` setting with `"dims": <width>`; the
+  client MRL-truncates the extra and normalises. Nothing else to decide.
+- **Fewer than the chosen width** → **refuse it and say why.** The vector columns are
+  `halfvec(<width>)` in five places plus the hnsw indexes, fixed when the schema was created, and
+  the client only truncates **down** — it cannot pad a short vector. A narrower model gives them a
+  vault that accepts every write and never becomes searchable, with no error anywhere. If the
+  database is not yet created, offer to set `KOVAULT_EMBED_DIMS` to the probed width instead. On an
+  existing database, changing the width means a migration and a full re-embed; do not offer that
+  here.
 - **Probe would not run at all** (no route to the endpoint, not an OpenAI-compatible shape, a
   timeout) → say which, since that is itself the finding: the endpoint is not reachable from the
   container and embedding will not work as configured. If they are confident of the width, take
@@ -107,7 +114,7 @@ can take minutes.
 Write the endpoint/model into the setting:
 
 ```sql
-UPDATE settings SET value = '{"model":"<model>","endpoint":"<url>","dims":4000}'::jsonb
+UPDATE settings SET value = '{"model":"<model>","endpoint":"<url>","dims":<width>}'::jsonb
 WHERE key = 'embedding';
 ```
 

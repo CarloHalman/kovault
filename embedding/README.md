@@ -9,10 +9,12 @@ Kovault does not require *this* service. `kovault-mcp` calls whatever URL sits i
 
 ## The dimension requirement
 
-**Model must emit at least 4000 dimensions.** Vector columns are `halfvec(4000)` and the client
-MRL-truncates **down** only. A smaller model gives you a vault that accepts writes and never
-becomes searchable, with no error anywhere, because the embed worker treats a bad endpoint as a
-temporary blip and retries forever. `qwen3-embedding:8b` (4096) satisfies it.
+**The model must emit at least as many dimensions as the vector width.** A new install builds its
+vector columns at the width set in `docker/.env` (`KOVAULT_EMBED_DIMS`, default 1024 for
+`qwen3-embedding:0.6b`). The client MRL-truncates **down** only. A model narrower than the columns
+gives you a vault that accepts writes and never becomes searchable, with no error anywhere, because
+the embed worker treats a bad endpoint as a temporary blip and retries forever. A bigger model buys
+discrimination on paraphrase heavy queries, not speed.
 
 ## Option A — an endpoint you already run
 
@@ -27,8 +29,8 @@ docker network create kovault-net   # once, shared with the kovault project — 
                                      # -> "Create the shared network"
 cd embedding
 docker compose up -d
-# pull an embedding model (>= 4000 output dims; the server MRL-truncates to 4000):
-docker compose exec embedding ollama pull qwen3-embedding:8b
+# pull the embedding model you chose (its width must be at least KOVAULT_EMBED_DIMS):
+docker compose exec embedding ollama pull qwen3-embedding:0.6b
 ```
 
 Ollama then serves the OpenAI-compatible API at `http://embedding:11434/v1`, reachable only from
@@ -40,19 +42,20 @@ CPU-only host? Delete the `deploy.resources` block in `docker-compose.yml`.
 
 ## Point Kovault at it
 
-Edit the row in `../docker/02-init.sql` **before first boot**. Afterwards:
+Set `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in `../docker/.env` **before first boot**: they
+fill the `embedding` row and the vector width. Afterwards:
 `UPDATE settings SET value = '…' WHERE key = 'embedding';` then `/kovault:janitor -embed`.
 
 ```sql
-('embedding', '{"model": "qwen3-embedding:8b", "endpoint": "http://embedding:11434", "dims": 4000}')
+('embedding', '{"model": "qwen3-embedding:0.6b", "endpoint": "http://embedding:11434", "dims": 1024}')
 ```
 
-`endpoint` is the base URL; the server appends `/v1/embeddings`. Leave `dims` at 4000, the width
-the client truncates to, and it must match the `halfvec(N)` in the schema. Default
+`endpoint` is the base URL; the server appends `/v1/embeddings`. `dims` is the width the client
+truncates to, and it must match the `halfvec(N)` in the schema. Default
 `http://embedding:11434` reaches this service over `kovault-net`, no host port involved.
 
 ## Changing the model later
 
-Re-point the `embedding` setting, keep `dims` at 4000 to match the `halfvec(N)`, then run
-`/kovault:janitor -embed` to re-embed everything. A model emitting fewer than 4000 dims cannot be
-used without a schema change and a full re-ingest.
+Re-point the `embedding` setting, keep `dims` equal to the `halfvec(N)`, then run
+`/kovault:janitor -embed` to re-embed everything. A model emitting fewer dims than the columns
+cannot be used without a schema change and a full re-ingest.

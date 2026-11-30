@@ -25,7 +25,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # `timeout` is the per-request HTTP timeout for the embedding endpoint, in seconds. It has to
     # cover a whole worker batch, not one row: a CPU-served model needs minutes where a GPU needs
     # seconds, and a timeout that is too short makes the worker retry the same batch forever.
-    "embedding": {"model": "qwen3-embedding:8b", "endpoint": "http://embedding:11434", "dims": 4000,
+    "embedding": {"model": "qwen3-embedding:0.6b", "endpoint": "http://embedding:11434", "dims": 1024,
                   "timeout": 300},
     # `batch` is rows per endpoint request. Sized for the slowest plausible endpoint rather than
     # the fastest: 32 rows of long text cannot finish inside any sane timeout on CPU.

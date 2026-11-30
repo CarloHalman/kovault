@@ -27,6 +27,9 @@ services:
       POSTGRES_DB: kovault
       POSTGRES_USER: kovault
       POSTGRES_PASSWORD_FILE: /run/secrets/kovault_db_password
+      # Embedding model and vector width, used once on first boot to build the schema (01-build.sh).
+      KOVAULT_EMBED_MODEL: ${KOVAULT_EMBED_MODEL:-qwen3-embedding:0.6b}
+      KOVAULT_EMBED_DIMS: ${KOVAULT_EMBED_DIMS:-1024}
     ports:
       - "${KOVAULT_BIND:-127.0.0.1}:5433:5432"   # host DB port (pgAdmin/debug only); change 5433 if taken
     volumes:

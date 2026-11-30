@@ -89,7 +89,7 @@ Does not: run without Docker, or search by meaning without an embedding endpoint
 
 - Docker and Docker Compose.
 - An embedding endpoint reachable from the `kovault-mcp` container, OpenAI compatible
-  `/v1/embeddings`, with a model that emits at least 4000 dimensions (step 3). Use the bundled
+  `/v1/embeddings`, with a model whose width you choose at install (step 3). Use the bundled
   [`embedding/`](embedding/) service or your own.
 - Windows with Docker Desktop: the daemon must be able to see the folder you clone into. Where it
   cannot, the secret mounts in step 5 fail with `bind source path does not exist`, naming a file
@@ -127,8 +127,9 @@ chose. The file must exist, or compose refuses to start.
 
 ### 3. Embedding
 
-The server needs an OpenAI compatible `/v1/embeddings` endpoint whose model emits at least 4000
-dimensions: the bundled service or your own. Setup, models, the `embedding` setting, and why the
+The server needs an OpenAI compatible `/v1/embeddings` endpoint whose model you choose
+before the first start (`KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in `.env`, default
+`qwen3-embedding:0.6b` at 1024): the bundled service or your own. Setup, models, the `embedding` setting, and why the
 bundled service publishes no host port: [`embedding/README.md`](embedding/README.md). Its steps
 start from the repository root, so `cd ..` first and `cd docker` again for step 4.
 
