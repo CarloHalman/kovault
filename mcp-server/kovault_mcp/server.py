@@ -1985,7 +1985,11 @@ def _write_group(cur, rid: str | None, fields: dict, user: str, members=None,
         n = _cascade_group_archive(cur, gid, user)
         if n:
             warns.append(f"archived {n} task(s) left with no live group")
-    return f'{verb} group {_write_label(fields)} ({gid})' + _warns(warns)
+    label_src = fields
+    if not (fields.get("name") or "").strip():    # an update that does not rename: read the stored name
+        cur.execute("SELECT name FROM groups WHERE id=%s", (gid,))
+        label_src = dict(cur.fetchone() or {})
+    return f'{verb} group {_write_label(label_src)} ({gid})' + _warns(warns)
 
 
 def _warns(ws: list[str]) -> str:
