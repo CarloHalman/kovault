@@ -91,7 +91,7 @@ CREATE TABLE sources (
   sha256            char(64),                            -- ingest dedupe key
   summary           varchar(512),                        -- re-ingest dates appended here
   title_norm        text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(title,''),'[-\s]+','','g')))) STORED,  -- F2 trigram
-  summary_embedding halfvec(__EMBED_DIMS__),                       -- embed: composed from row fields (embedding.md)
+  summary_embedding halfvec(1024),                       -- embed: composed from row fields (embedding.md)
   embedded_at       timestamptz                          -- < updated_at → stale, /janitor -embed re-embeds
 );
 
@@ -106,7 +106,7 @@ CREATE TABLE decisions (
   decided_by  varchar(64),
   decided_at  timestamptz,
   title_norm  text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(title,''),'[-\s]+','','g')))) STORED,  -- F2 trigram
-  embedding   halfvec(__EMBED_DIMS__),
+  embedding   halfvec(1024),
   embedded_at timestamptz
 );
 
@@ -137,7 +137,7 @@ CREATE TABLE tasks (
   completed_at timestamptz,                              -- stamped by trigger when status -> done (F4)
   responsible varchar(64)[],                             -- free names; may name people without Kovault access
   title_norm  text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(title,''),'[-\s]+','','g')))) STORED,  -- F2 trigram
-  embedding   halfvec(__EMBED_DIMS__),
+  embedding   halfvec(1024),
   embedded_at timestamptz
 );
 
@@ -175,7 +175,7 @@ CREATE TABLE headers (
   body        text,                                      -- markdown links in here become graph edges
   title_norm  text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(title,''),'[-\s]+','','g')))) STORED,  -- F2 trigram
   blurb_norm  text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(blurb,''),'[-\s]+','','g')))) STORED,
-  embedding   halfvec(__EMBED_DIMS__),
+  embedding   halfvec(1024),
   embedded_at timestamptz
 );
 -- Position is unique only among LIVE headers: delete() trashes via trashed_at and never

@@ -18,7 +18,8 @@ esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# 01-schema.sql keeps a plain halfvec(1024) so SQL linters can parse it; it is rewritten to the chosen width here.
 for f in 01-schema.sql 02-init.sql; do
-  sed -e "s|__EMBED_DIMS__|$dims|g" -e "s|__EMBED_MODEL__|$model|g" "$sql_dir/$f" > "$work/$f"
+  sed -e "s|halfvec(1024)|halfvec($dims)|g" -e "s|__EMBED_DIMS__|$dims|g" -e "s|__EMBED_MODEL__|$model|g" "$sql_dir/$f" > "$work/$f"
   psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-kovault}" --dbname "${POSTGRES_DB:-kovault}" -f "$work/$f"
 done
