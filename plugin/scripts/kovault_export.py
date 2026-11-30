@@ -79,9 +79,9 @@ def main() -> None:
                             args.group or None, args.linked_to or None, cfg.get("auth_token"))
     except urllib.error.HTTPError as e:
         if e.code == 401:
-            sys.exit("401 Unauthorized — auth_token in ~/.kovault/config.json is missing or does "
-                     "not match the server. Re-run /kovault:setup or check KOVAULT_AUTH_TOKEN "
-                     "on the server.")
+            sys.exit("401 Unauthorized: auth_token in ~/.kovault/config.json is missing or matches "
+                     "no token on the server. Re-run /kovault:setup, or compare it with the server's "
+                     "docker/secrets/kovault_auth_token.txt and KOVAULT_TOKEN_LIST in docker/.env.")
         raise
 
     if out.exists():
