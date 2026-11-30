@@ -14,7 +14,7 @@ from kovault_mcp import server as sv
 from kovault_mcp import tokens as tk
 from tests.regressions.test_issue_71 import FakeDB as LogDB
 from tests.test_fastmcp4 import ERAS
-from tests.test_token_rights import (ALL_SECRETS, ANALYST, DB, EDITOR, OLD, ROBOT, TOKENS, VIEWER,
+from tests.test_token_rights import (ALL_SECRETS, ANALYST, DB, EDITOR, OLD, ROBOT, VIEWER,
                                      client, run_app)
 
 READ_TOOLS = {"lookup", "fetch", "snippet", "rows", "export"}

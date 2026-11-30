@@ -15,7 +15,6 @@ from __future__ import annotations
 import logging
 import os
 import re
-import secrets as _secrets
 import time
 from contextlib import contextmanager
 

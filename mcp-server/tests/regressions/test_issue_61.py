@@ -1,5 +1,4 @@
 """Issue 61: fetch takes id and ids, and finds the kind of each id itself."""
-import unittest
 
 from kovault_mcp import server as sv
 from tests import test_column_modes as cm

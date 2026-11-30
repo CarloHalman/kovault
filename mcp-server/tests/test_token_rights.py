@@ -15,7 +15,6 @@ from fastmcp.client.transports import StreamableHttpTransport
 from kovault_mcp import server as sv
 from kovault_mcp import tokens as tk
 from kovault_mcp.config import Config
-from tests.regressions.test_issue_71 import FakeDB as LogDB
 from tests.test_auth import BODIES, ROUTES, StubDB
 
 # obviously fake values, one per kind of token
