@@ -34,8 +34,13 @@ _IMPLIES_READ = {WRITE, SQL}          # a token that may write or run sql can al
 SHARED_LABEL = "shared"               # label of a token set the old way (KOVAULT_AUTH_TOKEN)
 MAX_LABEL = 64
 
-# which right each custom route needs. A path missing here needs all three rights, so a new route
-# added without a line is closed to limited tokens, never open.
+# which right each MCP tool and each custom route needs. A tool or a path missing here needs all
+# three rights, so a new one added without a line is closed to limited tokens, never open.
+TOOL_RIGHT = {
+    "lookup": READ, "fetch": READ, "snippet": READ, "rows": READ, "export": READ,
+    "write": WRITE, "janitor": WRITE,
+    "sql": SQL,
+}
 ROUTE_RIGHT = {
     "/export": READ, "/page-meta": READ,
     "/relocate-sources": WRITE, "/debug-log": WRITE,

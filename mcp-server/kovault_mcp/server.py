@@ -21,6 +21,7 @@ from contextlib import contextmanager
 
 import httpx
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware as ToolMiddleware
 from psycopg.types.json import Json
 from starlette.concurrency import run_in_threadpool
@@ -3117,6 +3118,9 @@ class _CallLog(ToolMiddleware):
         return result
 
     async def _safe_record(self, context, duration: int, summary: str, text: str) -> None:
+        token = _caller_token()
+        if token is not None and token is not OPEN_TOKEN:        # which token made the call
+            summary += f" (token: {token.label})"
         try:
             await run_in_threadpool(self._record, context, duration, summary, text)
         except Exception:                        # noqa: BLE001  a logging failure must not hide the reply
@@ -3144,6 +3148,50 @@ class _CallLog(ToolMiddleware):
 
 mcp.add_middleware(_CallLog())
 
+
+# =======================================================================================
+# token rights on the tools: hide what a token may not use, refuse it if called anyway
+# =======================================================================================
+_NO_STAMP = tk.Token("unknown", frozenset(), "")     # an HTTP request that never went through the gate
+
+
+def _caller_token() -> tk.Token | None:
+    """The token of the HTTP request this call came in on. None when there is no HTTP request
+    (in process, stdio): nothing to check there. A request with no stamp from the gate gets no
+    rights at all, so a wiring mistake closes the tools instead of opening them."""
+    from fastmcp.server.dependencies import get_http_request
+    try:
+        request = get_http_request()
+    except RuntimeError:
+        return None
+    return request.scope.get(TOKEN_SCOPE_KEY, _NO_STAMP)
+
+
+class _Rights(ToolMiddleware):
+    """Applies tokens.TOOL_RIGHT. A tool the token may not use is left out of tools/list and a
+    call to it is refused with a message that names the right it lacks. The routes are checked by
+    BearerAuthMiddleware. It sits inside _CallLog, so a refused call is recorded there."""
+
+    async def on_list_tools(self, context, call_next):
+        tools = await call_next(context)
+        token = _caller_token()
+        if token is None:
+            return tools
+        return [t for t in tools if token.allows(tk.TOOL_RIGHT.get(t.name))]
+
+    async def on_call_tool(self, context, call_next):
+        token = _caller_token()
+        name = context.message.name
+        need = tk.TOOL_RIGHT.get(name)
+        if token is not None and not token.allows(need):
+            log.warning("tool %s refused: token %s lacks the %s right", name, token.label,
+                        need or "full")
+            raise ToolError(f"This token ({token.label}) may not use the {name} tool: it needs "
+                            f"the {need or 'full'} right and the token has {token.describe()}.")
+        return await call_next(context)
+
+
+mcp.add_middleware(_Rights())
 
 
 # =======================================================================================
