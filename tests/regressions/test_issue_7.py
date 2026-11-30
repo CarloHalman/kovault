@@ -1,4 +1,4 @@
-"""Issue 7: settings and setup mention embedding.timeout and the unused worker settings."""
+"""Issue 7: the docs mention embedding.timeout and the unused worker settings."""
 import unittest
 from pathlib import Path
 
@@ -6,8 +6,9 @@ ROOT = Path(__file__).resolve().parents[2] / "plugin/commands"
 
 
 class EmbeddingTimeoutDocs(unittest.TestCase):
-    def test_settings(self):
-        text = (ROOT / "settings.md").read_text()
+    def test_server_settings(self):
+        # the server settings moved from the settings command to the README (issue 138)
+        text = (ROOT.parents[1] / "README.md").read_text()
         self.assertIn("embedding.timeout", text)
         self.assertIn("embed_worker.batch", text)
         self.assertIn("embed_worker.max_retries", text)

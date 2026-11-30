@@ -21,12 +21,12 @@ Change the user's **local** Kovault config (per-user, on this machine).
    Kovault tool call (tool, inputs, result shape, **token cost**, latency, and the user message + your
    text that led to it) into the `debug_log` table. If the user is toggling debug, confirm on or
    off explicitly; it stays off unless they ask for it.
-   The raw read-only `sql` tool is gated **server-side**, not by this flag: an admin opens it with
-   `UPDATE settings SET value='true' WHERE key='debug';` on the backend. This local flag only
-   controls the PostToolUse logging, so turning it on here does not unlock `sql`.
+   The raw read-only `sql` tool does not depend on this flag: the server opens it only when its own
+   `debug` setting is on and only for a token with the `sql` right. Turning debug on here does not
+   unlock `sql`.
 
-Note: **server-wide** settings (RRF k, cutoff ladder, embedding
-model/endpoint, `embedding.timeout`) live in the DB `settings` table, not here — they are
-admin-tunable via SQL, not per user. `embedding.timeout` is the time limit of one embed request in
-seconds, default 300. The settings `embed_worker.batch` and `embed_worker.max_retries` are still
-stored but do nothing: the worker always sends one row per request.
+Note: this command changes the local config only. Server settings (search tuning, the embedding)
+live on the server and are the same for every user. The embedding endpoint, model, width and
+`timeout` (seconds per embed request, default 300) change through the `janitor` tool's `embedding`
+argument: the server checks the new setting before it stores it, and it needs a token with the
+`sql` right. A bare `/mcp__kovault__janitor` run shows whether the current setting works.

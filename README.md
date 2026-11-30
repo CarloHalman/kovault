@@ -189,7 +189,12 @@ The server reads the `X-Kovault-User` and `X-Kovault-Actor` HTTP headers, which
 - Server secrets: `docker/secrets/kovault_db_password.txt` and
   `docker/secrets/kovault_auth_token.txt`. Never tracked.
 - Embedding and worker: the `embedding` and `embed_worker` rows of the `settings` table, see
-  [`embedding/README.md`](embedding/README.md).
+  [`embedding/README.md`](embedding/README.md). Change `embedding` (endpoint, model, dims and
+  `embedding.timeout`, the seconds one embed request may take, default 300) with the `janitor` tool's
+  `embedding` argument, which checks it first and needs a token with the `sql` right. Of
+  `embed_worker`, `enabled` and `poll_seconds` work; `embed_worker.batch` and
+  `embed_worker.max_retries` are still stored but do nothing: the worker always sends one row per
+  request.
 
 ## Upgrading
 
