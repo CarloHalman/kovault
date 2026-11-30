@@ -6,15 +6,16 @@ by deleting its entry from the list and restarting the server.
 
 Rights:
 - read   lookup, fetch, snippet, rows, export, and the GET /export and GET /page-meta routes
-- write  write, janitor, and the POST /relocate-sources and POST /debug-log routes (includes read)
-- sql    the raw sql tool (includes read)
-`all` is the three together. A token set the old way, with KOVAULT_AUTH_TOKEN, has all rights.
+- write  write, janitor, and the POST /relocate-sources and POST /debug-log routes
+- sql    the raw sql tool
+The rights are tiers: write includes read, and sql includes write and read. `all` is the three
+together, the same as sql. A token set the old way, with KOVAULT_AUTH_TOKEN, has all rights.
 
 The list setting (KOVAULT_TOKEN_LIST, or KOVAULT_TOKEN_LIST_FILE) holds one entry per line, or
 entries separated by `;` so it fits one line of an env file:
 
     # label  rights      token
-    laptop   read,write  <token>
+    laptop   write       <token>
     viewer   read        <token>
     ci       sql         <token>
 
@@ -29,7 +30,8 @@ from dataclasses import dataclass, field
 
 READ, WRITE, SQL = "read", "write", "sql"
 ALL_RIGHTS = frozenset({READ, WRITE, SQL})
-_IMPLIES_READ = {WRITE, SQL}          # a token that may write or run sql can also read
+# the rights are tiers: each one includes every right below it
+_INCLUDES = {READ: frozenset({READ}), WRITE: frozenset({READ, WRITE}), SQL: ALL_RIGHTS}
 
 SHARED_LABEL = "shared"               # label of a token set the old way (KOVAULT_AUTH_TOKEN)
 MAX_LABEL = 64
@@ -76,7 +78,7 @@ def as_tokens(tokens) -> list[Token]:
 
 
 def parse_rights(text: str) -> frozenset | None:
-    """`read,write` -> {read, write}; `all` -> everything; None when any word is unknown."""
+    """`write` -> {read, write}; `sql` or `all` -> everything; None when any word is unknown."""
     words = {w.strip().lower() for w in text.split(",")}
     if "" in words:
         return None
@@ -84,9 +86,7 @@ def parse_rights(text: str) -> frozenset | None:
         return ALL_RIGHTS
     if not words <= ALL_RIGHTS:
         return None
-    if words & _IMPLIES_READ:
-        words = words | {READ}
-    return frozenset(words)
+    return frozenset().union(*(_INCLUDES[w] for w in words))
 
 
 def parse_token_list(text: str) -> list[Token]:

@@ -76,7 +76,7 @@ line or per `;`:
 | `write` | adds `write`, `janitor`, `POST /relocate-sources`, `POST /debug-log` |
 | `sql` | adds the `sql` tool |
 
-`all` is the three together. A token that may not use a tool does not see it in `tools/list`, and a
+The rights are tiers: each one includes the rows above it, so `sql` and `all` are the same. A token that may not use a tool does not see it in `tools/list`, and a
 call to it is refused with a message naming the missing right; a route answers 403. A token says
 nothing about who is calling: the name still comes from the `X-Kovault-User` header. Tokens do not
 expire: remove the entry and restart. The server logs each token's label and rights at start and

@@ -189,7 +189,7 @@ The server reads the `X-Kovault-User` and `X-Kovault-Actor` HTTP headers, which
 - Server secrets: `docker/secrets/kovault_db_password.txt` and
   `docker/secrets/kovault_auth_token.txt`. Never tracked. The token in that file has every right.
 - More tokens: `KOVAULT_TOKEN_LIST` in `docker/.env`, one `label rights token` entry each, rights
-  `read`, `write` and `sql`. See `docker/.env.example` and
+  `read`, `write` and `sql`, each including the one before. See `docker/.env.example` and
   [`mcp-server/README.md`](mcp-server/README.md#tokens).
 - Embedding and worker: the `embedding` and `embed_worker` rows of the `settings` table, see
   [`embedding/README.md`](embedding/README.md). Change `embedding` (endpoint, model, dims and

@@ -70,12 +70,12 @@ class TestParse(unittest.TestCase):
         toks = tk.parse_token_list("# note\n\na read,write t1\n b sql t2 ;c all t3;\n")
         self.assertEqual([t.label for t in toks], ["a", "b", "c"])
         self.assertEqual(toks[0].rights, frozenset({"read", "write"}))
-        self.assertEqual(toks[1].rights, frozenset({"read", "sql"}))     # sql includes read
+        self.assertEqual(toks[1].rights, tk.ALL_RIGHTS)     # sql includes write and read
         self.assertEqual(toks[2].rights, tk.ALL_RIGHTS)
 
     def test_write_and_sql_include_read_but_not_each_other(self):
         self.assertEqual(tk.parse_rights("write"), frozenset({"read", "write"}))
-        self.assertEqual(tk.parse_rights("sql"), frozenset({"read", "sql"}))
+        self.assertEqual(tk.parse_rights("sql"), tk.ALL_RIGHTS)
         self.assertEqual(tk.parse_rights("READ"), frozenset({"read"}))
 
     def test_no_rights_given_keeps_full_rights(self):
@@ -240,7 +240,7 @@ class TestNothingLeaks(unittest.TestCase):
         line = ", ".join(t.describe() for t in TOKENS)
         self.assertIn("viewer (read)", line)
         self.assertIn("editor (read,write)", line)
-        self.assertIn("analyst (read,sql)", line)
+        self.assertIn("analyst (read,write,sql)", line)
         for secret in ALL_SECRETS:
             self.assertNotIn(secret, line)
 

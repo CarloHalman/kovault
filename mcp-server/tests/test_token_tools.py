@@ -27,7 +27,7 @@ VISIBLE = {
     OLD: EVERY_TOOL,
     VIEWER: READ_TOOLS,
     EDITOR: READ_TOOLS | WRITE_TOOLS,       # write includes read
-    ANALYST: READ_TOOLS | SQL_TOOLS,        # sql includes read
+    ANALYST: EVERY_TOOL,                    # sql includes write and read
     ROBOT: EVERY_TOOL,
 }
 
@@ -91,7 +91,7 @@ class TestToolsOverHttp(unittest.TestCase):
                 self.assertTrue(q.is_error)
                 self.assertIn("may not use the sql tool", q.content[0].text)
 
-    def test_a_sql_token_reaches_the_sql_tool_and_cannot_write(self):
+    def test_a_sql_token_reaches_the_sql_tool_and_can_write(self):
         async def body(factory):
             async with client(factory, "2026-07-28", ANALYST) as c:
                 q = await c.call_tool("sql", {"query": "DELETE FROM pages"}, raise_on_error=False)
@@ -99,8 +99,7 @@ class TestToolsOverHttp(unittest.TestCase):
                 return q, w
         q, w = run_app(body)
         self.assertIn("only SELECT / WITH", q.content[0].text)     # the tool's own check, not ours
-        self.assertTrue(w.is_error)
-        self.assertIn("may not use the write tool", w.content[0].text)
+        self.assertNotIn("may not use", w.content[0].text if w.content else "")
 
     def test_the_old_single_token_keeps_full_rights_in_each_era(self):
         for version, mode in ERAS.items():
