@@ -64,6 +64,11 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
   is instant. To confirm a write immediately, `fetch` the id — do not `lookup`. Each block commits
   or fails **on its own** — a bad block fails alone, every valid sibling still writes — and the
   reply ends `N committed, M failed`. Resend only the failed blocks, never the whole batch.
+- **Field names by row type** (a wrong key is dropped with a warning, so use these):
+  - task: `title`, `description`, `status`, `priority`, `scope`, `deadline`, `responsible`, `lifecycle`
+  - decision: `title`, `description`, `by` (who decided), `at` (when), `lifecycle`
+  - source: `title`, `description`, `sourcetype`, `reference`, `sha256`, `lifecycle`
+  - group: `name`, `description`, `grouptype`, `participants`, `status`, `lifecycle`
 - Enum values (a wrong one is rejected with the valid list): status `todo|doing|done`, priority
   `low|medium|high|urgent`, `lifecycle` (every content table) `live|archived|static`, source type
   `website|file|server|database`, group type `project|topic|area`, group `status`
