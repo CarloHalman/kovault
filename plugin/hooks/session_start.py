@@ -38,8 +38,8 @@ def retire_rules_files(vault_path: str, marker: Path = RETIRED_MARKER) -> None:
                 src.rename(dst)
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.touch()
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"Kovault: could not rename the old vault rules files: {e}", file=sys.stderr)
 
 
 def main() -> None:
