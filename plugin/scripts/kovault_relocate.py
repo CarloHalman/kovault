@@ -10,7 +10,7 @@
                                                  rewrite the DB source references that lived under
                                                  it, then repoint config.vault_path.
 
-Reads ~/.kovault/config.json for `endpoint` and `vault_path`. The only DB change (only for -move) is a
+Reads ~/.kovault/config.json for `endpoint`, `vault_path`, `username` and `auth_token`. The only DB change (only for -move) is a
 source-reference prefix rewrite, done through the MCP server's /relocate-sources route (the sole
 component with DB access) so this script never needs DB credentials.
 """
@@ -48,11 +48,13 @@ def base_url(endpoint: str) -> str:
     return e[:-4] if e.endswith("/mcp") else e
 
 
-def rewrite_refs(endpoint: str, old_prefix: str, new_prefix: str, user: str | None) -> dict:
+def rewrite_refs(endpoint: str, old_prefix: str, new_prefix: str, user: str | None,
+                 token: str | None = None) -> dict:
     payload = json.dumps({"old_prefix": old_prefix, "new_prefix": new_prefix}).encode()
-    req = urllib.request.Request(
-        base_url(endpoint) + "/relocate-sources", data=payload,
-        headers={"Content-Type": "application/json", "X-Kovault-User": user or "script"})
+    headers = {"Content-Type": "application/json", "X-Kovault-User": user or "script"}
+    if token:                                   # no token configured: no header, like the other callers
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(base_url(endpoint) + "/relocate-sources", data=payload, headers=headers)
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
 
@@ -88,7 +90,8 @@ def main() -> None:
     save_config(cfg)
     print(f"moved {old} -> {target}")
     try:
-        res = rewrite_refs(cfg.get("endpoint", ""), str(old), str(target), cfg.get("username"))
+        res = rewrite_refs(cfg.get("endpoint", ""), str(old), str(target), cfg.get("username"),
+                           cfg.get("auth_token"))
         print(f"rewrote {res.get('updated', 0)} DB source reference(s) under the old path")
     except Exception as e:  # folder already moved; make the DB step recoverable, do not crash
         print(f"WARNING: folder moved but DB reference rewrite failed: {e}", file=sys.stderr)
