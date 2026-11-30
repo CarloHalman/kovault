@@ -1376,7 +1376,7 @@ def fetch(
     rows (recovery/history).
 
     outline: for `pages`, return a cheap chunk index (index | id | title | blurb) instead of the
-    whole page — pick the one chunk you need, and get its id for a `write` (a full page fetch has no chunk ids).
+    whole page: pick the one chunk you need. A whole page fetch also prints each chunk's id after its heading.
     columns: which fields to render. Omit for the full block. `["+planned_start","-blurb"]` adjusts
         it — every entry signed — and pulls in a column an extension added to the table; `["title",
         "status"]` returns exactly those — every entry bare. Do not mix the two forms. Name a field
@@ -2468,8 +2468,8 @@ def write(blocks: list[str]) -> str:
       Trash, revive and lifecycle changes do NOT bump `updated_at`; only content edits do, so
       `updated_at` means "content last changed" (history: the `edits` log).
       A `type: edit` block with `trashed: true` hard-deletes that audit-log row.
-    - Chunk ids come from `fetch(outline=true)` / `lookup(outline_page=…)` — a whole-page fetch
-      does not show them. Links: `[text](kind:uuid)` / `[[wikilinks]]` in the body/description.
+    - Chunk ids: after each heading of a whole page fetch, or the cheaper `fetch(outline=true)`.
+      Links: `[text](kind:uuid)` / `[[wikilinks]]` in the body/description.
     - Junction rosters are LISTS of ids. Full form (present = set to exactly that list, empty =
       clear all, absent = leave alone): a task's `blockers:`, a group's `members:`
       (entity ids), a header's `sources:`. Each also takes `<key>_add:`/
