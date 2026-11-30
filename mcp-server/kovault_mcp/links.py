@@ -19,6 +19,15 @@ _LINK_RE = re.compile(
 )
 
 
+# [anything](kind:prefix) where prefix is a short id (4 to 35 hex digits and dashes) — the form
+# the tools print ids in. A full uuid never matches: 36 characters cannot be followed by `)` here.
+SHORT_LINK_RE = re.compile(
+    r"(?P<head>\[[^\]]*\]\(\s*)(?P<kind>page|header|task|decision|source)(?P<colon>\s*:\s*)"
+    r"(?P<id>[0-9a-fA-F-]{4,35})(?P<tail>\s*\))",
+    re.IGNORECASE,
+)
+
+
 def parse_links(text: str | None) -> set[tuple[str, str]]:
     """Return the set of (kind, uuid) targets referenced by markdown links in `text`.
 

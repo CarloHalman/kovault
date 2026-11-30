@@ -32,7 +32,7 @@ from . import search as se
 from .db import Database
 from .edits import log_edit
 from .embedding import EmbeddingClient
-from .links import parse_links, parse_obsidian_links
+from .links import SHORT_LINK_RE, parse_links, parse_obsidian_links
 
 log = logging.getLogger("kovault_mcp")
 mcp = FastMCP("kovault")
@@ -418,6 +418,40 @@ def _convert_obsidian(cur, from_id: str, table: str, text_col: str, text: str) -
     return text, warnings
 
 
+def _expand_short_links(cur, from_id: str, table: str, text_col: str, text: str) -> tuple[str, list[str]]:
+    """Rewrite every `[label](kind:prefix)` whose prefix is a short id into the full uuid, and
+    persist the result, so the link graphs (issue 42). A prefix that matches no live row or
+    several rows stays as typed, with a warning. A rewrite that would overflow the column cap is
+    skipped, like the Obsidian conversion."""
+    if not text or not SHORT_LINK_RE.search(text):
+        return text, []
+    found: dict[tuple[str, str], str | None] = {}
+    warnings: list[str] = []
+    for m in SHORT_LINK_RE.finditer(text):
+        key = (m.group("kind").lower(), m.group("id").lower())
+        if key in found:
+            continue
+        cur.execute(f"SELECT id::text AS id FROM {bl.TABLE[key[0]]} "
+                    "WHERE id::text LIKE %s AND trashed_at IS NULL LIMIT 2", (key[1] + "%",))
+        rows = cur.fetchall()
+        found[key] = str(rows[0]["id"]) if len(rows) == 1 else None
+        if len(rows) != 1:
+            warnings.append(f"link {key[0]}:{key[1]} left as typed ("
+                            + ("ambiguous id prefix" if rows else f"no live {key[0]} starts with it")
+                            + ")")
+    new = SHORT_LINK_RE.sub(
+        lambda m: (m.group("head") + m.group("kind") + m.group("colon")
+                   + (found[(m.group("kind").lower(), m.group("id").lower())] or m.group("id"))
+                   + m.group("tail")), text)
+    if new == text:
+        return text, warnings
+    cap = _TEXT_COL_MAX.get(text_col)
+    if cap is not None and len(new) > cap:
+        return text, warnings + [f"short link expansion skipped: exceeds {text_col} cap ({cap})"]
+    cur.execute(f"UPDATE {table} SET {text_col} = %s WHERE id = %s", (new, from_id))
+    return new, warnings
+
+
 def _sync_links(cur, from_kind: str, from_id: str, text: str | None,
                 table: str | None = None, text_col: str | None = None) -> list[str]:
     """Diff base [text](kind:uuid) links in `text` into the links table. When table/text_col are
@@ -426,6 +460,8 @@ def _sync_links(cur, from_kind: str, from_id: str, text: str | None,
     warnings: list[str] = []
     if table and text_col and text:
         text, warnings = _convert_obsidian(cur, from_id, table, text_col, text)
+        text, more = _expand_short_links(cur, from_id, table, text_col, text)
+        warnings += more
     new = parse_links(text)
     cur.execute(
         "SELECT to_kind, to_id FROM links WHERE from_kind=%s AND from_id=%s",
