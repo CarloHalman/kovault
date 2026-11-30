@@ -172,7 +172,7 @@ def build_bundle(dbx: Database, tables: list[str], ids: list[str] | None,
                 "FROM group_links gl JOIN entities e ON e.id=gl.entity_id "
                 "LEFT JOIN pages p ON p.id=e.id LEFT JOIN tasks t ON t.id=e.id "
                 "LEFT JOIN decisions d ON d.id=e.id LEFT JOIN sources s ON s.id=e.id "
-                "WHERE gl.group_id=%s", (g["id"],))
+                "WHERE gl.group_id=%s ORDER BY e.id", (g["id"],))
             rel = f"groups/{_seg(g.get('type'))}/{_slug(g['name'], str(g['id']))}.md"
             emit(rel, rnd.render_group(g, [(m["kind"], str(m["id"]), m["label"] or "") for m in members]),
                  g["name"], "group")
