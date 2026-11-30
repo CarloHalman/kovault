@@ -31,6 +31,7 @@ from . import blocks as bl
 from . import embedding_text as et
 from . import export as export_mod
 from . import render as rnd
+from . import rules
 from . import search as se
 from .db import Database
 from .edits import log_edit
@@ -38,7 +39,7 @@ from .embedding import EmbeddingClient
 from .links import SHORT_LINK_RE, parse_links, parse_obsidian_links
 
 log = logging.getLogger("kovault_mcp")
-mcp = FastMCP("kovault")
+mcp = FastMCP("kovault", instructions=rules.CORE)
 
 
 # =======================================================================================
@@ -1037,6 +1038,15 @@ def lookup(
         `["+planned_start","-summary"]` adjusts the default (every entry signed) and reaches a
         column an extension added to the table; `["title","status"]` returns exactly those (every
         entry bare). Do not mix the two forms. The ranked CHUNKS/PAGES index has a fixed shape.
+
+    Rules of use: search before answering, never from memory. A thin result does not mean "not
+    there": retry another surface form (Foo-Viewer / foo viewer) and the other language. A `note:`
+    line in the result means the embedder did not answer within 12 seconds, so the ranking used
+    keywords, trigrams and links only: weaker, retry later. Exact lists and counts: `filters` with
+    `count=true`, not `rows` or `sql`; list groups with `tables=["groups"], filters=[]`.
+    `groups_include` filters in precise mode too; an include that resolves to no group returns
+    nothing in both modes. Ids print as 8 characters; a short prefix works. Full rules: the
+    resource kovault://rules.
     """
     if filters is not None:
         return _precise_lookup((tables or ["tasks"]), filters, count, limit, offset, columns,
@@ -1354,7 +1364,11 @@ def fetch(
         id, 'count' = just the number, no roster. `columns=["-referenced by"]` drops it entirely.
     id / ids: ids whose kind you do not know (or did not sort): each is looked up in every table
         and fetched as the kind it belongs to. A prefix that matches nothing, or several kinds, is
-        reported by name. The per kind lists above stay the exact way."""
+        reported by name. The per kind lists above stay the exact way.
+
+    Ids print short (8 characters) and a short prefix resolves everywhere; an ambiguous prefix
+    errors, never guesses. Fetch before editing a page or chunk. Full rules: the resource
+    kovault://rules."""
     members = _norm_table(members)       # a double-encoding client sends '"full"' (issue 83)
     if members not in (None, "full", "ids", "count"):
         return f"(fetch: members must be 'full', 'ids' or 'count' — got {members!r})"
@@ -2408,40 +2422,51 @@ def write(blocks: list[str]) -> str:
     writes two rows in one call.
 
     - `type:` marks the kind — task / decision / source / group / header; anything else is a PAGE
-      (whose `type:` is its free OKF page type, e.g. note/report). A chunk is `type: header` with
+      (whose `type:` is its free OKF page type). A chunk is `type: header` with
       `page_id`, `index`, `title`, `blurb` in the frontmatter, then the body AFTER the closing `---`.
       A chunk cannot point at a page made in the same write call: write the page first, then its
       chunks in a second call with the real page id.
     - `id:` present and live → UPDATE that row: only the fields you include change; an omitted field
       is left unchanged, an explicitly empty field is cleared. `id:` (and every roster id below) may
-      be a short unique prefix, not just the full uuid. `id:` absent → INSERT. An `id:` that matches
+      be a short unique prefix. `id:` absent → INSERT. An `id:` that matches
       no live row is an ERROR (never a silent duplicate).
     - `trashed:` is tri-state: omit it to leave the row's trash state alone; `trashed: true` trashes
-      it, identical on every entity; an EMPTY `trashed:` line revives it. `lifecycle:` is the
+      it; an EMPTY `trashed:` line revives it. `lifecycle:` is the
       orthogonal state: live / archived (superseded — stays fetchable, drops out of search) /
-      static (never-stale reference). Archiving a GROUP cascades: any task of that group left with
+      static (never stale). Archiving a GROUP cascades: any task of that group left with
       no live group is archived too, and says so. Unarchiving the group does not bring them back.
       Trash, revive and lifecycle changes do NOT bump `updated_at`; only content edits do, so
-      `updated_at` means "content last changed" (finer history lives in the `edits` log).
-      A `type: edit` block with an `id` and `trashed: true` HARD-deletes that audit-log row (edits
-      have no trash state) — for pruning noisy/bad log entries; get the id from `rows` or the
-      export log.
+      `updated_at` means "content last changed" (history: the `edits` log).
+      A `type: edit` block with `trashed: true` hard-deletes that audit-log row.
     - Chunk ids come from `fetch(outline=true)` / `lookup(outline_page=…)` — a whole-page fetch
-      does not show them. Links: `[text](kind:uuid)` / `[[wikilinks]]` in the body/description as
-      before.
+      does not show them. Links: `[text](kind:uuid)` / `[[wikilinks]]` in the body/description.
     - Junction rosters are LISTS of ids. Full form (present = set to exactly that list, empty =
-      clear all, absent = leave alone): a task's `blockers:` (dependencies), a group's `members:`
-      (entity ids), a header's `sources:` (source ids). Each also takes `<key>_add:`/
-      `<key>_remove:` (e.g. `members_add:`, `members_remove:`) to touch only those ids and leave
-      the rest of the roster alone — send one form per block, not both.
-    - Editing a `todo` task's title or description moves it to `doing` — editing what a task says
-      is the signal that someone is in it. Triage-only edits (priority/scope/deadline/responsible)
-      do not, and any `status:` you write wins. The response says so on that block's line.
-    - Write is fire-and-forget: ~5s delay before a new/updated row is searchable via `lookup`.
-      `fetch` by id is instant. To confirm a write immediately, `fetch` the id — do not `lookup`.
-    - Per block, not all-or-nothing (A1): a bad block fails ALONE and every valid sibling is still
-      written. One line per block in block order, then a `N committed, M failed` summary — so a
-      resend carries only the blocks that failed, never the whole batch.
+      clear all, absent = leave alone): a task's `blockers:`, a group's `members:`
+      (entity ids), a header's `sources:`. Each also takes `<key>_add:`/
+      `<key>_remove:` (e.g. `members_add:`, `members_remove:`) to touch only those ids — send one
+      form per block, not both. Bracketed lists work (`members_add: [a, b]`); an entry that yields
+      no id is reported.
+    - Editing a `todo` task's title or description moves it to `doing`. Triage-only edits (priority,
+      scope, deadline, responsible) do not, and any `status:` you write wins.
+    - Fire-and-forget: ~5s before a new/updated row is searchable via `lookup`. `fetch` by id is
+      instant: to confirm a write, `fetch` the id, do not `lookup`.
+    - Per block, not all-or-nothing: a bad block fails ALONE and every valid sibling is still
+      written. Reply: one line per block, then `N committed, M failed`; resend only the failed ones.
+    - Keys by kind (a wrong key is dropped with a warning): task title, description, status,
+      priority, scope, deadline, responsible, lifecycle; decision title, description, by (who
+      decided), at (when), lifecycle; source title, description, sourcetype, reference, sha256,
+      lifecycle; group name, description, grouptype, participants, status, lifecycle.
+    - Enums: status todo|doing|done; priority
+      low|medium|high|urgent; lifecycle live|archived|static; sourcetype website|file|server|database
+      (needed with reference on a new source); grouptype project|topic|area (needed with name on a
+      new group; group_type and source_type are not keys); group status active|completed|idle
+     . scope is free text.
+    - Text after the closing `---` is stored only for pages and headers; for a task, decision,
+      source or group put it in `description:`.
+    - Limits (exceeding fails): title, group name, person name 64; blurb 256; page and source
+      description 512 (key description, column summary); task and decision description 1024;
+      source reference 256; scope 16.
+    - Full rules: the resource kovault://rules.
     """
     user, actor = _identity()
     if not blocks:
@@ -3098,3 +3123,15 @@ class _CallLog(ToolMiddleware):
 
 
 mcp.add_middleware(_CallLog())
+
+
+# =======================================================================================
+# the rules served by the server (issue 64): they no longer depend on a file in the user's vault
+# folder. A plain resource, so it works in every protocol era.
+# =======================================================================================
+@mcp.resource("kovault://rules", name="rules", mime_type="text/markdown",
+              description="The full Kovault working rules: reading, writing, field names, enums, "
+                          "limits, authoring and output style.")
+def rules_resource() -> str:
+    return rules.RULES
+
