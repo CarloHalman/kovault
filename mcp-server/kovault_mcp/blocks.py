@@ -139,7 +139,11 @@ def _flow_items(value: str | None) -> list[str]:
     stripping them the FIRST and LAST item arrive as '[a' and 'c]'. That silently dropped ids from
     rosters and, worse, stored '[user1' as a person's name in the array columns. One strip, in the
     one place both paths split, so the two cannot drift apart again."""
-    return [p.strip() for p in (value or "").strip().strip("[]").split(",") if p.strip()]
+    items = [p.strip() for p in (value or "").strip().strip("[]").split(",") if p.strip()]
+    # `["a", "b"]` is the form the docs print and a model writes by default: drop one matching
+    # quote pair per item, or the id (or name) keeps its quotes and goes nowhere.
+    return [i[1:-1].strip() if len(i) >= 2 and i[0] == i[-1] and i[0] in "\"'" else i
+            for i in items]
 
 
 def _id_list(value: str | None) -> tuple[list[str], list[str]]:
@@ -203,7 +207,12 @@ def _count_extra_templates(body: str) -> int:
     return extra
 
 
-def _frontmatter(fm_lines: list[str]) -> dict:
+# Keys that carry a list. A YAML block style list (`- a` lines under an empty key) is read for these.
+_LIST_KEYS = {f"{r}{suf}" for r in ("members", "blockers", "sources") for suf in ("", "_add", "_remove")} \
+    | {"responsible", "participants", "contributors"}
+
+
+def _frontmatter(fm_lines: list[str], warns: list[str] | None = None) -> dict:
     """Parse `key: value` lines. Keys never contain ':' (render owns them), so partition on the
     FIRST ':' is exact even when the (quoted) value contains one. A duplicate key is rejected, not
     last-wins: a stray second `type:` (e.g. `type: topic` where `grouptype:` was meant) would
@@ -221,6 +230,31 @@ def _frontmatter(fm_lines: list[str]) -> dict:
         if k in raw:
             raise BlockError(f"duplicate key '{k}' in block frontmatter")
         val = rest.strip()
+        if not val and k in _LIST_KEYS:
+            # YAML block list: `- item` lines under the key. They used to be skipped without a
+            # word, so the roster was left empty and the write still said it succeeded. Items are
+            # joined into the comma form every roster reader already takes; any other indented
+            # shape (a mapping, say) cannot be read and is reported, not swallowed.
+            items: list[str] = []
+            bad = False
+            while i < len(fm_lines) and (not fm_lines[i].strip() or fm_lines[i].lstrip().startswith("-")
+                                         or fm_lines[i][:1] in " \t"):
+                t = fm_lines[i].strip()
+                i += 1
+                if t.startswith("-"):
+                    item = _unquote(t[1:].strip())
+                    if item:
+                        items.append(item)
+                elif t:
+                    bad = True
+            if bad:
+                # Not stored as empty: an empty full roster means "clear everything".
+                if warns is not None:
+                    warns.append(f"'{k}' has a value in a shape that is not read, so it was not "
+                                 "applied — use a flow list like [id1, id2] or '- id' lines")
+                continue
+            raw[k] = ", ".join(items)
+            continue
         if val[:1] in ("|", ">") and val[1:] in ("", "-", "+"):
             # YAML block scalar: the text is the indented lines under the key (blank lines inside
             # it belong to it). Without this the pipe itself was stored and the text was lost.
@@ -256,7 +290,8 @@ def parse_block(text: str) -> dict:
         raise BlockError(
             f"this block concatenates {extra + 1} templates — pass one '---'-fenced template per "
             "blocks[] element, not several joined in one string (only the first would be written)")
-    raw = _frontmatter(fm_lines)
+    fm_warns: list[str] = []
+    raw = _frontmatter(fm_lines, fm_warns)
     kind = classify(raw)
     jkey = _JUNCTION_KEYS.get(kind)
     add_key = rem_key = None
@@ -304,7 +339,7 @@ def parse_block(text: str) -> dict:
     out = {"kind": kind, "table": TABLE[kind], "id": raw.get("id") or None,
            "fields": fields, "trashed": trashed,
            "warnings": _detect_anomalies(kind, {k: v for k, v in raw.items() if not (
-               kind == "header" and k == "body" and not (v or "").strip())}) + body_warns}
+               kind == "header" and k == "body" and not (v or "").strip())}) + body_warns + fm_warns}
     if tv is not None and not trashed:
         out["revive"] = True
     if jkey and jkey in raw:                    # full roster: present -> reconcile (empty clears all)
