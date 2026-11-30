@@ -1,7 +1,7 @@
 {
   "name": "kovault",
   "displayName": "Kovault",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Kovault — a knowledge vault backed by Postgres via an MCP server. Adds /kovault:setup /kovault:settings /kovault:ingest /kovault:export and SessionStart + tool hooks. The server adds /mcp__kovault__update, /mcp__kovault__janitor and /mcp__kovault__help. Point it at your Kovault backend with /kovault:setup.",
   "author": { "name": "Carlo" },
   "keywords": ["kovault", "knowledge-vault", "knowledge-base", "mcp", "rag", "postgres"]

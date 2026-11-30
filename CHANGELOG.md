@@ -6,6 +6,65 @@ with the steps an upgrade needs. Read every section between your version and the
 Before 1.6.0 the plugin and the server were two repositories with their own version numbers. Their
 history follows below, plugin first.
 
+## 1.7.0
+
+### Upgrade steps
+
+- Rebuild both images: `docker compose up --build -d` in `docker/`. The server now runs on FastMCP 4
+  (mcp 2.x) and the database Dockerfile changed.
+- An existing database needs no migration and no change to `docker/.env`.
+- Optional: set `KOVAULT_TOKEN_LIST` in `docker/.env` to add tokens with their own rights. Each entry
+  is `label rights token`, entries separated by `;`.
+- Fresh installs only: `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` choose the embedding model and
+  vector width (defaults `qwen3-embedding:0.6b` and 1024).
+- With the server debug setting on, each tool call now writes one `debug_log` row from the server and
+  one from the plugin hook.
+- Update the plugin and the server together. A 1.7.0 plugin against a 1.6.x server gets no rules.
+
+### What you notice
+
+- The working rules come from the server, so they match the server you run. The plugin no longer
+  carries them.
+- The commands update, janitor and help are now server prompts: `/mcp__kovault__update`,
+  `/mcp__kovault__janitor` and `/mcp__kovault__help`. The plugin commands of those names are gone.
+- The vault `CLAUDE.md` that the old plugin wrote is renamed to `CLAUDE.md.bak` once, so it no longer
+  repeats the rules.
+- `write` warns about likely mistakes and hints at the key you probably meant.
+- `fetch` shows chunk ids next to headings.
+- Several tokens, each with its own read, write and sql rights.
+- The plugin `sql` gate on debug mode is gone. The server checks sql rights per token.
+
+### Fixed
+
+Issues closed in this release:
+
+- Tokens: #127 several tokens with rights.
+- Rules: #64 rules served by the server.
+- Export: #116 check written files against the live tables, #89 order group members by id.
+- Fetch: #24 cap the referenced by list at 20, #27 show chunk sources, #122 chunk ids next to
+  headings, #61 accept `id` and `ids`, #83 strip quotes from the members value.
+- Lookup: #47 say the embedder is unreachable, #45 vector arm fills with an iterative index scan,
+  #56 hide archived chunks in the outline, #84 list real columns after an unknown column, #65 accept
+  `eq` and match uuid columns by prefix, #35 resolve a short id in `outline_page`.
+- Sql and debug: #55 logging text matches the code, #77 ignore write words in quotes and comments,
+  #71 record tool calls that raise in `debug_log`.
+- Write: #42 expand short ids in body links, #20 group name on a group update, #18 no duplicate task
+  warning on unrelated titles, #44 name the field on a bad timestamp, #67 warn when a body edit
+  leaves the blurb, #31 rebuild a chunk path when its title changes, #81 warn when an update drops
+  index, #76 hint the key meant for dropped keys, #30 explain a missing group or source type,
+  #37 drop quotes around a chunk title, #43 take the kind of a block from its id, #41 refuse a
+  trash block that changes other fields, #50 and #93 read block style lists in rosters, #94 read
+  YAML block scalars, #85 allow a `---` line inside a code fence, #86 keep a chunk body when an
+  update omits it.
+- Docker: #90 and #62 choose the embedding model and width at install.
+- Plugin: #95 retry the port probe at SessionStart, #115 update reports one line per write, #33 the
+  name rule no longer opens every reply, #68 a task may be in several groups, #36 field names per row
+  type, #10 three 1.5.2 behaviours documented, #9 documentation address as bind example, #8 setup
+  uses paths of this repository, #7 document `embedding.timeout`, #6 embed worker failure handling
+  in setup, #5 no promise of seconds before a row is searchable, #4 explain the lookup `note:`
+  line, #2 janitor help covers relink and normalize, #1 and #3 janitor help covers rows the worker
+  gave up on.
+
 ## 1.6.0
 
 The plugin and the server now live in one repository and share one version number.
