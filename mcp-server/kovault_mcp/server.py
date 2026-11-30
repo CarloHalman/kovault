@@ -2034,6 +2034,23 @@ def _sync_block_junctions(cur, kind: str, rid: str, p: dict) -> list[str]:
     return []
 
 
+def _moved_chunk_warnings(cur, rid: str, fields: dict) -> list[str]:
+    """A chunk update drops `page_id` and `index` (moving a chunk is not supported). Say so when the
+    block asked for a different place; an echo of the stored value stays quiet (issue 81)."""
+    asked = {k: fields[k] for k in ("page_id", "index") if fields.get(k) is not None}
+    if not asked:
+        return []
+    cur.execute("SELECT page_id, index FROM headers WHERE id=%s", (rid,))
+    row = dict(cur.fetchone() or {})
+    out = []
+    for k, v in asked.items():
+        stored = str(row.get(k))
+        if str(v) != stored and not (k == "page_id" and stored.startswith(str(v))):
+            out.append(f"'{k}' ignored: a chunk cannot be moved by an update, it stays at "
+                       f"{k} {stored}")
+    return out
+
+
 def _dispatch_block_inner(cur, p: dict, user: str, actor: str) -> str:
     table, kind, rid, fields = p["table"], p["kind"], p["id"], p["fields"]
     if rid:
@@ -2090,19 +2107,21 @@ def _dispatch_block_inner(cur, p: dict, user: str, actor: str) -> str:
                            p.get("members_add"), p.get("members_remove"))
     if rid:
         upd = dict(fields)
+        mwarns: list[str] = []
         if kind == "header":                      # moving a chunk (page_id/index) is out of scope
             for k in ("page_id", "index"):
                 upd.pop(k, None)
+            mwarns = _moved_chunk_warnings(cur, rid, fields)
         upd = _drop_unchanged(cur, table, rid, upd)
         # `written=fields` keeps E5 honest: an echoed `status: todo` that _drop_unchanged removed
         # as a no-op is still the caller having spoken about status.
         res = _update_one(cur, table, rid, upd, user, actor, written=set(fields)) if upd else None
         jwarns = _sync_block_junctions(cur, kind, rid, p)     # blockers / sources (gaps 2, 4)
         if res is None and not jwarns and not _has_junction(kind, p):
-            return f"revived {table} ({rid})" if revived else f"(no change: {table} {rid})"
+            return (f"revived {table} ({rid})" if revived else f"(no change: {table} {rid})") + _warns(mwarns)
         verb = "revived+updated" if revived else "updated"
         base = f"{verb} {table} {res[0]} ({rid})" if res else f"{verb} {table} ({rid})"
-        return base + _tag(notes + (res[2] if res else [])) + _warns((res[1] if res else []) + jwarns)
+        return base + _tag(notes + (res[2] if res else [])) + _warns((res[1] if res else []) + jwarns + mwarns)
     ins = {k: v for k, v in fields.items() if v is not None}   # let DB defaults/NULL apply on insert
     if kind == "header" and ins.get("page_id"):
         pid, err = _full_id("pages", ins["page_id"])   # page_id: may be a short prefix (F3/C1)
