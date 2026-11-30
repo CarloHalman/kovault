@@ -210,14 +210,35 @@ def _frontmatter(fm_lines: list[str]) -> dict:
     silently overwrite the kind marker, misclassify the block as a page, and fail later with a
     cryptic wrong-table error. Reject early with a clear message instead."""
     raw: dict = {}
-    for ln in fm_lines:
+    i = 0
+    while i < len(fm_lines):
+        ln = fm_lines[i]
+        i += 1
         if not ln.strip() or ":" not in ln:
             continue
         key, _, rest = ln.partition(":")
         k = key.strip()
         if k in raw:
             raise BlockError(f"duplicate key '{k}' in block frontmatter")
-        raw[k] = _unquote(rest.strip())
+        val = rest.strip()
+        if val[:1] in ("|", ">") and val[1:] in ("", "-", "+"):
+            # YAML block scalar: the text is the indented lines under the key (blank lines inside
+            # it belong to it). Without this the pipe itself was stored and the text was lost.
+            block: list[str] = []
+            while i < len(fm_lines) and (not fm_lines[i].strip() or fm_lines[i][:1] in " \t"):
+                block.append(fm_lines[i])
+                i += 1
+            while block and not block[-1].strip():
+                block.pop()
+            pad = min((len(b) - len(b.lstrip()) for b in block if b.strip()), default=0)
+            block = [b[pad:] for b in block]
+            if val[0] == "|":
+                raw[k] = "\n".join(block)
+            else:                       # `>` folds single line breaks into spaces
+                paras = "\n".join(block).split("\n\n")
+                raw[k] = "\n".join(" ".join(x.split("\n")) for x in paras)
+            continue
+        raw[k] = _unquote(val)
     return raw
 
 
