@@ -39,7 +39,7 @@ KEY_PHRASES = [
     "by (who decided)", "at (when)", "todo|doing|done", "low|medium|high|urgent",
     "live|archived|static", "website|file|server|database", "sourcetype:", "grouptype:",
     "group_type:", "source_type:", "active|completed|idle", "scope is freeform",
-    "do not narrate", "one line saying what changed", "never restate a fetched page",
+    "do not narrate", "one line per write", "never restate a fetched page",
     "lead with the answer", "by its title", "never print a bare uuid", "no parentheses in a title",
     "build v1.3", "one idea per chunk", "one line blurb", "[text](<kind>:<uuid>)",
     "[[wikilinks]]", "10th of december 2020 21:20", "subgroup's entries are also in its parent",

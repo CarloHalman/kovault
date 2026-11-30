@@ -85,7 +85,7 @@ This Kovault is a knowledge vault. Ingested knowledge lives in PostgreSQL, not i
 
 ## Output efficiency (spend few tokens)
 - Do the Kovault ops, then answer. Do not narrate each `lookup`, `fetch` or write as you go.
-- No long recap after `/mcp__kovault__ingest`, `/mcp__kovault__update` or `/mcp__kovault__janitor`: one line saying what changed plus the id.
+- No long recap after `/mcp__kovault__ingest`, `/mcp__kovault__update` or `/mcp__kovault__janitor`: one line per write, in the format `<action> - <title> <table>`.
 - Never restate a fetched page or chunk in more words than it holds. Quote the needed line or cite its id; do not re-describe what the user can already read.
 - Lead with the answer, skip preamble.
 - **Name entities by title, never by bare id.** When you mention a page, task, decision, source or group in chat, refer to it by its title (e.g. "finished the *making-things-better* task"), not its UUID. Ids are for tool calls and links, not for talking to the user. Never print a bare UUID in chat unless the user explicitly asks for the id.
@@ -128,7 +128,7 @@ Harvest step. Writes are always immediate; this is the deliberate "capture what 
 4. Group related items via `write` (a `type: group` block, with `members:` or `members_add:` for the roster) if a project, topic or area is emerging.
 5. Task status recheck (scoped). For tasks referenced this session, plus tasks belonging to any project or group discussed this session, check their `status` is still right and fix it with `write` (for example `status: done` on work that finished; `done` stamps `completed_at` automatically). Do NOT sweep every task in the vault: keep it to what this session actually touched.
 
-Keep it tight: only durable knowledge, not chit chat. Report what you wrote as one line per write, in the format `<action> - <title> <table>` (for example `updated: Release notes pages`). No preamble and no recap paragraph.
+Keep it tight: only durable knowledge, not chit chat. Report what you wrote as one line per write, in the format `<action> - <title> <table>` (for example `updated - Release notes pages`). No preamble and no recap paragraph.
 """
 
 JANITOR_PROMPT = """\
