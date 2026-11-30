@@ -113,8 +113,12 @@ def _apply_wikilinks(dbx: Database, files: list[tuple[str, str]]) -> list[tuple[
     return [(rel, _to_wikilinks(dbx, content, cache)) for rel, content in files]
 
 
+class ExportMismatch(RuntimeError):
+    """The files an export wrote do not match the live tables: the bundle is not a safe restore."""
+
+
 def build_bundle(dbx: Database, tables: list[str], ids: list[str] | None,
-                 wikilinks: bool = False) -> list[tuple[str, str]]:
+                 wikilinks: bool = False, verify: bool = False) -> list[tuple[str, str]]:
     """Render the selected scope to an in-memory OKF bundle: [(relpath, content), ...], including
     index.md (listing) and log.md (edits). No disk writes, so the same renderer feeds the CLI
     exporter (to a folder) and the /export HTTP route (to a streamed zip).
@@ -124,12 +128,17 @@ def build_bundle(dbx: Database, tables: list[str], ids: list[str] | None,
       sources/<sourcetype>/  (a `file` source splits again by extension: sources/file/<ext>/)
       groups/<grouptype>/
     Two rows that slug to the same filename in one folder get -01/-02 suffixes (no silent
-    overwrite of a distinct id)."""
+    overwrite of a distinct id).
+
+    verify=True counts what was written per table, compares it with counts() on the live tables
+    and raises ExportMismatch when they differ. The result is written into index.md. Both the
+    folder export and the zip download pass it."""
     files: list[tuple[str, str]] = []
     listing: list[str] = ["# Kovault export (OKF bundle)", ""]
     id_filter = " AND id = ANY(%s)" if ids else ""
     id_param = [ids] if ids else []
     used: set = set()
+    written: dict[str, int] = {}
 
     def emit(rel: str, content: str, label: str, kind: str) -> None:
         rel = _uniq(used, rel)
@@ -138,26 +147,33 @@ def build_bundle(dbx: Database, tables: list[str], ids: list[str] | None,
 
     if "pages" in tables:
         pages = dbx.query(f"SELECT * FROM pages WHERE trashed_at IS NULL{id_filter} ORDER BY title", id_param)
+        written["pages"] = len(pages)
         for p in pages:
             hs = dbx.query("SELECT * FROM headers WHERE page_id=%s AND trashed_at IS NULL ORDER BY index", (p["id"],))
             rel = f"pages/{_seg(p.get('type'), 'page')}/{_slug(p['title'], str(p['id']))}.md"
             emit(rel, rnd.render_page(p, hs), p["title"], p.get("type") or "page")
 
     if "tasks" in tables:
-        for r in dbx.query(f"SELECT * FROM tasks WHERE trashed_at IS NULL{id_filter} ORDER BY created_at", id_param):
+        rows = dbx.query(f"SELECT * FROM tasks WHERE trashed_at IS NULL{id_filter} ORDER BY created_at", id_param)
+        written["tasks"] = len(rows)
+        for r in rows:
             title = r.get("title") or str(r["id"])
             rel = f"tasks/{_seg(r.get('status'))}/{_slug(title, str(r['id']))}.md"
             emit(rel, _render_task_export(dbx, r), title, "task")
 
     if "decisions" in tables:
-        for r in dbx.query(f"SELECT * FROM decisions WHERE trashed_at IS NULL{id_filter} ORDER BY created_at", id_param):
+        rows = dbx.query(f"SELECT * FROM decisions WHERE trashed_at IS NULL{id_filter} ORDER BY created_at", id_param)
+        written["decisions"] = len(rows)
+        for r in rows:
             title = r.get("title") or str(r["id"])
             week = _isoweek(r.get("decided_at") or r.get("created_at"))
             rel = f"decisions/{week}/{_slug(title, str(r['id']))}.md"
             emit(rel, _render_decision_export(dbx, r), title, "decision")
 
     if "sources" in tables:
-        for r in dbx.query(f"SELECT * FROM sources WHERE trashed_at IS NULL{id_filter} ORDER BY created_at", id_param):
+        rows = dbx.query(f"SELECT * FROM sources WHERE trashed_at IS NULL{id_filter} ORDER BY created_at", id_param)
+        written["sources"] = len(rows)
+        for r in rows:
             title = r.get("title") or r.get("reference") or str(r["id"])
             st = _seg(r.get("type"))
             sub = f"file/{_ext_seg(r.get('reference'))}" if st == "file" else st
@@ -166,6 +182,7 @@ def build_bundle(dbx: Database, tables: list[str], ids: list[str] | None,
 
     if "groups" in tables:
         gs = dbx.query(f"SELECT * FROM groups{(' WHERE id = ANY(%s)' if ids else '')} ORDER BY name", id_param)
+        written["groups"] = len(gs)
         for g in gs:
             members = dbx.query(
                 "SELECT e.kind, e.id, coalesce(p.title,t.title,d.title,s.title,s.reference) label "
@@ -177,6 +194,15 @@ def build_bundle(dbx: Database, tables: list[str], ids: list[str] | None,
             emit(rel, rnd.render_group(g, [(m["kind"], str(m["id"]), m["label"] or "") for m in members]),
                  g["name"], "group")
 
+    if verify:
+        live = counts(dbx, tables, ids)
+        bad = [f"{t}: wrote {written.get(t, 0)}, live {n}" for t, n in live.items()
+               if written.get(t, 0) != n]
+        if bad:
+            raise ExportMismatch("export does not match the live tables (" + "; ".join(bad)
+                                 + "); run it again")
+        listing += ["", "Verified against the live tables: "
+                    + ", ".join(f"{t} {n}" for t, n in live.items())]
     files.append(("index.md", "\n".join(listing) + "\n"))
 
     edits = dbx.query("SELECT created_at, table_name, row_id, operation, edited_by, actor "
@@ -195,7 +221,7 @@ def export(out_dir: str, tables: list[str], ids: list[str] | None, wikilinks: bo
     dbx = Database(Config())
     dbx.open()
     try:
-        files = build_bundle(dbx, tables, ids, wikilinks)
+        files = build_bundle(dbx, tables, ids, wikilinks, verify=True)
     finally:
         dbx.close()
     out = Path(out_dir)
@@ -214,7 +240,7 @@ def bundle_zip(dbx: Database, tables: list[str], ids: list[str] | None,
     on the server's disk and nothing enters an AI context (the client streams it to a folder)."""
     import io
     import zipfile
-    files = build_bundle(dbx, tables, ids, wikilinks)
+    files = build_bundle(dbx, tables, ids, wikilinks, verify=True)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for rel, content in files:
@@ -228,16 +254,17 @@ def counts(dbx: Database, tables: list[str], ids: list[str] | None) -> dict[str,
     id_filter = " AND id = ANY(%s)" if ids else ""
     id_param = [ids] if ids else []
     out: dict[str, int] = {}
+
+    def n(sql: str) -> int:        # a count(*) always answers; a stub database may not
+        return (dbx.query_one(sql, id_param) or {}).get("n", 0)
+
     if "pages" in tables:
-        out["pages"] = dbx.query_one(
-            f"SELECT count(*) n FROM pages WHERE trashed_at IS NULL{id_filter}", id_param)["n"]
+        out["pages"] = n(f"SELECT count(*) n FROM pages WHERE trashed_at IS NULL{id_filter}")
     for table in ("tasks", "decisions", "sources"):
         if table in tables:
-            out[table] = dbx.query_one(
-                f"SELECT count(*) n FROM {table} WHERE trashed_at IS NULL{id_filter}", id_param)["n"]
+            out[table] = n(f"SELECT count(*) n FROM {table} WHERE trashed_at IS NULL{id_filter}")
     if "groups" in tables:
-        out["groups"] = dbx.query_one(
-            f"SELECT count(*) n FROM groups{(' WHERE id = ANY(%s)' if ids else '')}", id_param)["n"]
+        out["groups"] = n(f"SELECT count(*) n FROM groups{(' WHERE id = ANY(%s)' if ids else '')}")
     return out
 
 
