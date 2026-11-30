@@ -32,7 +32,7 @@ does, you can do the work; if it does not, you can only tell them what to run ov
 
 Only if the backend is on this machine. Ask which they want, and say what it means:
 
-- **This machine only** (default) — `KOVAULT_BIND=127.0.0.1` in `kovault-backend/docker/.env`.
+- **This machine only** (default) — `KOVAULT_BIND=127.0.0.1` in `docker/.env`.
 - **One other interface** — a VPN or LAN address, e.g. `KOVAULT_BIND=10.0.0.5`. Prefer this over
   "everything".
 - **Everything** — `KOVAULT_BIND=0.0.0.0`. Only behind a firewall they trust.
@@ -47,7 +47,7 @@ and if it is empty say so and offer to generate one (`openssl rand -hex 32`) bef
 
 Every backend route needs `Authorization: Bearer <token>`.
 
-- Backend on this machine: read `kovault-backend/docker/secrets/kovault_auth_token.txt`. If it has
+- Backend on this machine: read `docker/secrets/kovault_auth_token.txt`. If it has
   a token, use it. If the file is empty, the server is running open — tell them plainly, and offer
   to set one now (write the file, restart the stack).
 - Backend elsewhere: ask them to paste the token from that machine's secret file.
@@ -63,7 +63,7 @@ Only if the backend is on this machine (otherwise ask them to confirm the endpoi
 Ask whether they already run an embedding endpoint or want the bundled one:
 
 - **Own endpoint** — take its URL. It must be reachable *from inside the kovault-mcp container*.
-- **Bundled** — `cd kovault-backend/embedding && docker compose up -d` and
+- **Bundled** — `cd embedding && docker compose up -d` and
   `docker compose exec embedding ollama pull qwen3-embedding:8b`. Its endpoint is
   `http://embedding:11434` over the shared `kovault-net`; it publishes no host port on purpose.
 
