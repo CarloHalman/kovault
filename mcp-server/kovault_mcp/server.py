@@ -1328,6 +1328,7 @@ def fetch(
     members: str | None = None,
     id: str | None = None,
     ids: list[str] | None = None,
+    references: str | None = None,
 ) -> str:
     """Render full entities by id: whole pages, single chunks (headers), tasks, decisions,
     sources, or groups. Every id list (`pages`, `headers`, etc.) may hold a short unique prefix
@@ -1348,12 +1349,18 @@ def fetch(
         Omit to keep today's behaviour (labels under 25 members, ids-only above). `columns=
         ["-members"]` drops the roster entirely first; combined with that, `members` has nothing
         left to act on and is a no-op.
+    references: for `sources` only (issue 24) — the shape of the `referenced by` roster, the chunks
+        that cite the source. Omit to get the first 20 ids and a count of the rest. 'full' = every
+        id, 'count' = just the number, no roster. `columns=["-referenced by"]` drops it entirely.
     id / ids: ids whose kind you do not know (or did not sort): each is looked up in every table
         and fetched as the kind it belongs to. A prefix that matches nothing, or several kinds, is
         reported by name. The per kind lists above stay the exact way."""
     members = _norm_table(members)       # a double-encoding client sends '"full"' (issue 83)
     if members not in (None, "full", "ids", "count"):
         return f"(fetch: members must be 'full', 'ids' or 'count' — got {members!r})"
+    references = _norm_table(references)
+    if references not in (None, "full", "count"):
+        return f"(fetch: references must be 'full' or 'count' — got {references!r})"
     parts: list[str] = []
     if id or ids:                  # agents guess these: find each id's kind (issue 61)
         lists = {"page": list(pages or []), "header": list(headers or []), "task": list(tasks or []),
@@ -1459,9 +1466,21 @@ def fetch(
             parts.append(f"(source {sid} not found)")
             continue
         ref_by = [str(r["header_id"]) for r in db().query(
-            "SELECT header_id FROM header_sources WHERE source_id=%s", (sid,))]
-        parts.append(rnd.render_source(_pick(s, keep.get("source")),
-                                      _keep_roster("referenced by", ref_by, keep.get("source"))))
+            "SELECT header_id FROM header_sources WHERE source_id=%s ORDER BY header_id", (sid,))]
+        shown = _keep_roster("referenced by", ref_by, keep.get("source"))
+        # A big book is cited by hundreds of chunks: show the first _REFERENCES_SHOWN and count the
+        # rest, unless the caller asked for 'full'. 'count' leaves the line out, so the key is
+        # absent and a write-back cannot read it (issue 24).
+        more = 0
+        if shown is not None and references != "full":
+            more = len(shown) if references == "count" else max(0, len(shown) - _REFERENCES_SHOWN)
+            shown = None if references == "count" else shown[:_REFERENCES_SHOWN]
+        rendered = rnd.render_source(_pick(s, keep.get("source")), shown)
+        if more:
+            rendered += (f"\n({len(ref_by)} chunks cite this source"
+                         + ("" if references == "count" else f", {more} not shown")
+                         + " — references='full' lists them all)\n")
+        parts.append(rendered)
     for gid in groups or []:
         gid, err = _full_id("groups", gid)
         if err:
@@ -1497,6 +1516,7 @@ def fetch(
     return "\n".join(parts) if parts else "(nothing requested)"
 
 
+_REFERENCES_SHOWN = 20       # a source's `referenced by` roster shows this many ids by default
 _GROUP_IDS_ONLY_MAX = 25     # a roster larger than this renders ids-only by default
 
 
