@@ -3,7 +3,7 @@
 # hand (with the input force), on main only: the dependency hole lookup over the whole repository and the
 # image scan of the images its Dockerfiles and compose files name. It runs only when main changed since the last run: a main
 # head that has its nightly result already ends the run green, saying skipped, and posts nothing. The result is the commit
-# status ci-checks/nightly on the head commit of main: a hole is a warning (status success, text starting "warning: ", the
+# status forgejo-ci/nightly on the head commit of main: a hole is a warning (status success, text starting "warning: ", the
 # run stays green), a lookup that could not run is check broke (status error, the run ends red). Nothing reads the status
 # yet and nothing blocks.
 # A repository with the topic guard-docker also gets its Dockerfiles built (at most four, each within six minutes) with the

@@ -1,18 +1,28 @@
 # The light round on the branch dev. Every repository gets this file from the template and never edits it.
 # Agents push to dev freely; each push runs lint of the files changed since the merge base with main and the
-# repository's test.sh, in one job, and posts one status, ci-checks/dev, on the pushed commit. When it fails, the status
+# repository's test.sh, in one job, and posts one status, forgejo-ci/dev, on the pushed commit. When it fails, the status
 # text names the place and reason of the first failure. The secret scan is the
-# server hook's, on the push itself. The name differs from ci-checks/summary, so a light pass never satisfies main's
+# server hook's, on the push itself. The name differs from forgejo-ci/summary, so a light pass never satisfies main's
 # protection. Other branches run nothing.
+# It can also be started by hand on dev (Forgejo's workflow dispatch, the tool ci_run of forgejo-mcp): then it checks the
+# input commit, or the head of dev when the input is empty, and posts the same status on that commit. ci-entry refuses a
+# start on another ref and a commit that is not on dev, with a CI-CHECK line, and posts nothing then.
 name: dev
 
 on:
   push:
     branches: [dev]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit id (40 hex digits) of a commit on dev; empty for the head of dev
+        type: string
+        required: false
+        default: ""
 
-# A newer push to dev stops the run of the push before it.
+# A newer push to dev stops the run of the push before it; a newer start by hand of the same commit stops the one before it.
 concurrency:
-  group: dev-${{ github.repository }}
+  group: dev-${{ github.repository }}-${{ github.event_name == 'push' && 'push' || github.event.inputs.commit || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -22,6 +32,9 @@ env:
   ENTRY_HEAD_SHA: ${{ github.sha }}
   ENTRY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_number }}
   ENTRY_TOKEN: ${{ github.token }}
+  # a start by hand: the event and the input commit
+  ENTRY_EVENT: ${{ github.event_name }}
+  ENTRY_COMMIT: ${{ github.event.inputs.commit }}
 
 jobs:
   light:

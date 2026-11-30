@@ -15,6 +15,10 @@
 # merge commit (parents dev, then main) pushed with the release account's token, never a force push. The job token
 # cannot push to a protected branch: Forgejo's own branch check refuses its pusher. A conflict ends the job red, and an
 # agent merges main into dev by hand. A repository with no branch dev is left as it is.
+# A repository with the topic release-ff (the release flow, decided per repository by its topics, not by this file) is tagged
+# another way: main takes the commits of dev by a fast forward, the job tag puts one tag on the pushed commit with the bump
+# worked out from the commit titles since the last version tag (any feat gives Y, the rest Z), the patch notes are the tag
+# message, and the job merge-back does nothing. This file is the same for both.
 name: tag
 
 on:

@@ -1,14 +1,14 @@
 # Pull request checks, the heavy round before a merge into main. Every repository gets this file from the template and
 # never edits it. Each step is one call to ci-entry: it clones the repository, reads the repository topics and runs the
 # checks those topics switch on. The check jobs post no status: each hands the state, text and lines of its checks to the
-# report job as its job output. The report job writes the one comment and posts ci-checks/summary, the only status of the
+# report job as its job output. The report job writes the one comment and posts forgejo-ci/summary, the only status of the
 # pull request and the one that main's protection asks for. The job image is not named here: the runner label
 # ci-untrusted maps to it. The trusted jobs run on the host of the trusted runner, where ci-entry comes from the runner's
 # tools folder.
 # The check steps carry continue-on-error: Forgejo hands the outputs of a job that failed to no other job, and the
 # report job needs them. A check whose job left no output counts as broke. The report job ends nonzero when the result
 # is not a pass, so the run is red exactly when the summary is.
-# The first job, start, sets ci-checks/summary of the head to pending, and every other check job waits for it: a green
+# The first job, start, sets forgejo-ci/summary of the head to pending, and every other check job waits for it: a green
 # summary of an earlier run stands only until start runs, and no code of the repository has run yet at that point. If
 # start fails, the check jobs are skipped and the report job ends the run as broke. The report job posts nothing when a
 # newer run of this workflow exists for the head (it reads the run list with the job token), and error when it cannot
@@ -19,16 +19,27 @@
 # its start job when the pull request already has a label, and with it every other job (they wait for start), the report
 # job included: the labeled run does the work, and the skipped run shows no red mark. A pull request opened with no label
 # runs for opened as usual.
+# It can also be started by hand on dev (Forgejo's workflow dispatch, the tool ci_run of forgejo-mcp): the same jobs check
+# the input commit, or the head of dev when the input is empty, in full against main, with no pull request. The result is
+# one status on that commit, forgejo-ci/manual, never the summary that main's protection asks for, and there is no comment.
+# ci-entry refuses a start on another ref and a commit that is not on dev, with a CI-CHECK line, and posts nothing then.
 name: checks
 
 on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit id (40 hex digits) of a commit on dev; empty for the head of dev
+        type: string
+        required: false
+        default: ""
 
-# A new push or a new label stops the run before it.
+# A new push or a new label stops the run before it; a newer start by hand of the same commit stops the one before it.
 concurrency:
-  group: checks-${{ github.repository }}-${{ github.event.pull_request.number }}
+  group: checks-${{ github.repository }}-${{ github.event.pull_request.number || github.event.inputs.commit || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -37,13 +48,17 @@ env:
   ENTRY_PR: ${{ github.event.pull_request.number }}
   ENTRY_BASE_REF: ${{ github.event.pull_request.base.ref }}
   ENTRY_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-  ENTRY_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  ENTRY_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   ENTRY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_number }}
   ENTRY_TOKEN: ${{ github.token }}
+  # a start by hand: the event, the ref it runs on and the input commit
+  ENTRY_EVENT: ${{ github.event_name }}
+  ENTRY_REF: ${{ github.ref }}
+  ENTRY_COMMIT: ${{ github.event.inputs.commit }}
 
 jobs:
   start:
-    # Sets ci-checks/summary to pending before any check runs. Only a trusted job posts it.
+    # Sets forgejo-ci/summary to pending before any check runs. Only a trusted job posts it.
     if: github.event.action != 'opened' || toJSON(github.event.pull_request.labels) == '[]'
     runs-on: ci-trusted
     timeout-minutes: 20
@@ -103,8 +118,9 @@ jobs:
         run: ci-entry tests
 
   checklist:
-    # title-prefix and checklist (README sections, one level label), for a repository with the topic review. Reads the pull
-    # request and the README through the API when it runs; no repository code runs.
+    # title-prefix and checklist (README sections, one level label), for a repository with the topic review, and release-check
+    # (the commits since the last version tag), for one with the topic release-ff. Reads the pull request and the README through
+    # the API and the commit titles from a clone with no checkout; no repository code runs.
     runs-on: ci-trusted
     needs: [start]
     timeout-minutes: 20
@@ -116,7 +132,7 @@ jobs:
         run: ci-entry run checklist
 
   report:
-    # Works the summary out from the outputs of the other jobs, writes the one comment, posts ci-checks/summary last.
+    # Works the summary out from the outputs of the other jobs, writes the one comment, posts forgejo-ci/summary last.
     needs: [start, trusted-checks, rescans, untrusted-checks, tests, checklist]
     if: always() && needs.start.result != 'skipped'
     runs-on: ci-trusted
