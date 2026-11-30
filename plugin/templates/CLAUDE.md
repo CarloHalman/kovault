@@ -40,7 +40,8 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
 - **`updated_at` means "content last changed," not "last touched."** Trash, revive, lifecycle
   changes and janitor passes all leave it alone by design. For real change history — including
   those state flips — read the row's `edits` log, not `updated_at`.
-- Address the user by the **nickname** in the local config.
+- Refer to the user by the **nickname** in the local config when a name is needed; never open a
+  reply with it.
 
 ## Writing (the `write` tool)
 - One `write` takes a LIST of `---`-fenced templates — the SAME shape `fetch` returns, so you write

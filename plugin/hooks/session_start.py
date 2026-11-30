@@ -42,7 +42,7 @@ def main() -> None:
         lines.append("Kovault: no local config found. Run /kovault:setup to connect to your backend.")
     else:
         nick = cfg.get("nickname") or cfg.get("username") or "the user"
-        lines.append(f"Kovault connected as '{cfg.get('username', '?')}'. Address the user as {nick}.")
+        lines.append(f"Kovault connected as '{cfg.get('username', '?')}'. The user's name is {nick}; never open a reply with the name.")
         lines.append(f"Update mode: {cfg.get('update_mode', 'manual')}.")
         if cfg.get("update_mode") == "auto":
             lines.append(
