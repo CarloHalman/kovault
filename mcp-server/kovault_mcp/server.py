@@ -3046,31 +3046,44 @@ async def debug_log_ingest(request: Request):
     return JSONResponse({"ok": True, "id": await run_in_threadpool(_do)})
 
 
-class _FailedCallLog(ToolMiddleware):
-    """Record a tool call that raised. The plugin's PostToolUse hook never runs for a call that
-    ends in an error, such as a short id that cannot be cast to a uuid or an argument the framework
-    refuses, so those calls would be missing from debug_log. Written only when the server's `debug`
-    setting is on, like the sql tool. The original error always goes on to the client."""
+def _ms(started: float) -> int:
+    return int((time.monotonic() - started) * 1000)
+
+
+class _CallLog(ToolMiddleware):
+    """Record every tool call in debug_log with the time the server took, and a call that raised
+    with its error. The plugin's PostToolUse hook never runs for a call that ends in an error,
+    such as a short id that cannot be cast to a uuid or an argument the framework refuses, so
+    those calls would be missing from debug_log. duration_ms here is server time, from the
+    request reaching the tool to the reply leaving it. Written only when the server's `debug`
+    setting is on, like the sql tool, so nothing reaches the database while it is off. The
+    original result or error always goes on to the client."""
 
     async def on_call_tool(self, context, call_next):
         started = time.monotonic()
         try:
-            return await call_next(context)
-        except Exception as e:                   # noqa: BLE001 — logged, then raised again unchanged
-            try:
-                await run_in_threadpool(self._record, context, e, started)
-            except Exception:                    # noqa: BLE001 — a logging failure must not hide the error
-                log.warning("debug_log: could not record a failed %s call", context.message.name)
+            result = await call_next(context)
+        except Exception as e:                   # noqa: BLE001  logged, then raised again unchanged
+            await self._safe_record(context, _ms(started), "error: " + type(e).__name__,
+                                    f"{type(e).__name__}: {e}")
             raise
+        text = "\n".join(getattr(b, "text", "") or "" for b in getattr(result, "content", None) or [])
+        await self._safe_record(context, _ms(started), "ok", text)
+        return result
+
+    async def _safe_record(self, context, duration: int, summary: str, text: str) -> None:
+        try:
+            await run_in_threadpool(self._record, context, duration, summary, text)
+        except Exception:                        # noqa: BLE001  a logging failure must not hide the reply
+            log.warning("debug_log: could not record a %s call", context.message.name)
 
     @staticmethod
-    def _record(context, exc: Exception, started: float) -> None:
+    def _record(context, duration: int, summary: str, text: str) -> None:
         if db().settings().get("debug") is not True:
             return
-        text = f"{type(exc).__name__}: {exc}"
         try:
             session = context.fastmcp_context.session_id
-        except Exception:                        # noqa: BLE001 — no session outside a client request
+        except Exception:                        # noqa: BLE001  no session outside a client request
             session = None
         with db().connection() as conn:
             with conn.cursor() as cur:
@@ -3079,9 +3092,9 @@ class _FailedCallLog(ToolMiddleware):
                     "result_summary, result, result_tokens, duration_ms) "
                     "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
                     (session, _identity()[0], context.message.name,
-                     Json(context.message.arguments), "error: " + type(exc).__name__,
-                     text[:50000], len(text) // 4, int((time.monotonic() - started) * 1000)))
+                     Json(context.message.arguments), summary,
+                     text[:50000], len(text) // 4, duration))
             conn.commit()
 
 
-mcp.add_middleware(_FailedCallLog())
+mcp.add_middleware(_CallLog())
