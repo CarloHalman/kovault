@@ -224,6 +224,15 @@ The dump's own `CREATE FUNCTION f_unaccent` then fails with `already exists`, `p
 carries on, and the fixed function is the one the generated columns use. Run `migrate_1.5.2.sql`
 on your live database too, so dumps you take from now on restore without this.
 
+Whatever the dump's age, read the restore log afterwards. Errors that say `already exists` are
+expected. Any other error is not. A missing vector index shows up as a failed `CREATE INDEX`,
+for example `headers_embedding_idx`. Build it by hand:
+
+```sql
+SET max_parallel_maintenance_workers = 0;   -- builds without shared memory workers
+CREATE INDEX headers_embedding_idx ON headers USING hnsw (embedding halfvec_cosine_ops);
+```
+
 ### Notes
 
 - BM25 (pg_search) is the one API that varies across ParadeDB releases. When keyword search

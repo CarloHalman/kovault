@@ -19,6 +19,11 @@ services:
     # the project instead (kovault-kovault-db-1 by default). Other services still reach this one as
     # `kovault-db`, the service key, which is the network alias.
     restart: unless-stopped         # returns after a host reboot
+    # Docker gives a container 64 MB of /dev/shm by default. Postgres builds the vector (HNSW)
+    # indexes with parallel workers in shared memory, and a restore of about 8,600 chunks with
+    # 1024 wide embeddings needed about 225 MB of it. 1 GB covers a vault about four times that
+    # size.
+    shm_size: 1gb
     build:
       context: .
       dockerfile: Dockerfile
