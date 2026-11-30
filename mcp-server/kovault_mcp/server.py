@@ -967,6 +967,9 @@ def lookup(
         exclude += [t for t in q_exc if t not in exclude]
 
     if outline_page:
+        outline_page, err = _full_id("pages", outline_page)    # a short prefix resolves, as in fetch
+        if err:
+            return err
         rows = db().query(
             "SELECT id, index, title, blurb FROM headers "
             "WHERE page_id=%s AND trashed_at IS NULL ORDER BY index",
