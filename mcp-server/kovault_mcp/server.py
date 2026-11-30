@@ -1404,7 +1404,7 @@ def fetch(
             continue
         hs = db().query(
             "SELECT * FROM headers WHERE page_id=%s AND trashed_at IS NULL ORDER BY index", (pid,))
-        parts.append(rnd.render_page(_pick(page, keep.get("page")), hs))   # inline body links navigate
+        parts.append(rnd.render_page(_pick(page, keep.get("page")), hs, ids=True))   # inline body links navigate
     for hid in headers or []:
         hid, err = _full_id("headers", hid)
         if err:

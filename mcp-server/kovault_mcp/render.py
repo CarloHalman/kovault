@@ -146,7 +146,7 @@ def _frontmatter(kind: str, row: dict, rosters: dict | None = None,
     return ["---"] + [f"{k}: {out[k]}" for k in ordered] + ["---"]
 
 
-def render_chunk(h: dict, standalone: bool = True) -> str:
+def render_chunk(h: dict, standalone: bool = True, ids: bool = False) -> str:
     """A chunk = its title then its body. Navigation lives in the body itself as inline
     [text](kind:uuid) links (no separate Related line, no per-chunk summary).
 
@@ -156,19 +156,26 @@ def render_chunk(h: dict, standalone: bool = True) -> str:
     body: everything after the fence is the body on the way back in, so repeating the title would
     graft it into the body on every round trip. Inside a full page render there is no frontmatter
     at all — the page owns the one block, and a fence per chunk would both bury the content and
-    read as several concatenated templates when written back."""
+    read as several concatenated templates when written back.
+
+    ids=True (a fetch of a whole page) adds the chunk's 8 character id after its heading, so a
+    caller holding the text can name or edit one chunk without an outline call. Export leaves it
+    off, so the exported files are unchanged."""
+    heading = h.get("title") or "(intro)"
+    if ids and h.get("id"):
+        heading += f" ({str(h['id'])[:8]})"
     lines = (_frontmatter("header", h, skip=frozenset({"body"})) if standalone
-             else [h.get("title") or "(intro)"])
+             else [heading])
     lines.append("")                      # blank line so a body starting with a table renders
     lines.append(h.get("body") or "")
     return "\n".join(lines).rstrip() + "\n"
 
 
-def render_page(page: dict, headers: list[dict]) -> str:
+def render_page(page: dict, headers: list[dict], ids: bool = False) -> str:
     """Full page: frontmatter + title + every live header (title + body) in index order.
     Inline [text](kind:uuid) links in the bodies carry the graph navigation."""
     fm = _frontmatter("page", page) + [page.get("title") or "", ""]
-    body = [render_chunk(h, standalone=False) for h in headers]
+    body = [render_chunk(h, standalone=False, ids=ids) for h in headers]
     return "\n".join(fm) + "\n".join(body)
 
 
