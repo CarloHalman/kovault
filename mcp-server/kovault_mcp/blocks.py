@@ -314,6 +314,11 @@ def parse_block(text: str, kind_hint: str | None = None) -> dict:
                 val = _flow_items(val) or None
             fields[col] = val
     body_warns: list[str] = []
+    t = fields.get("title")
+    if kind == "header" and isinstance(t, str) and len(t) >= 2 and t[0] == t[-1] == "'":
+        # A title with a colon is single quoted by YAML rules; _unquote only knows double quotes, so
+        # the quote characters were stored as part of the title. Drop the pair (YAML's '' is one ').
+        fields["title"] = t[1:-1].replace("''", "'")
     if kind == "header":
         # Body text after the fence replaces the body. No body at all leaves it alone: an omitted
         # field is unchanged (same rule as every other field), so a blurb-only update cannot empty
