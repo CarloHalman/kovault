@@ -3089,8 +3089,8 @@ def export(tables: list[str] | None = None, ids: list[str] | None = None,
            wikilinks: bool = False, group: str | None = None, linked_to: str | None = None) -> str:
     """Prepare a no-AI OKF markdown export (pages/tasks/decisions/sources/groups; default all).
     Returns only a MANIFEST — per-table row counts plus the download path — never the file
-    contents, so exporting never bloats context. Download the zip out of band with the /export
-    command (it curls the path straight to a folder). Scope, narrowest wins: ids (specific rows),
+    contents, so exporting never bloats context. Download the zip out of band: in Claude Code the
+    plugin command /kovault:export fetches it and unzips it into the Kovault folder. Scope, narrowest wins: ids (specific rows),
     group (one group's members, exact name preferred), or linked_to (an id + its 1-hop graph
     neighbours) — combine as needed; default is the whole table set. tables: subset to export;
     wikilinks: rewrite [text](kind:uuid) links to [[Title]] wikilinks in the export."""
@@ -3107,7 +3107,7 @@ def export(tables: list[str] | None = None, ids: list[str] | None = None,
     lines += [f"{t}: {c.get(t, 0)}" for t in sel]
     lines.append(f"total rows: {sum(c.values())} (+ index.md, log.md)")
     lines.append(f"download: GET /export?{qs}")
-    lines.append("save it with the /export command; contents never enter context")
+    lines.append("save it with /kovault:export (Claude Code plugin); contents never enter context")
     return "\n".join(lines)
 
 
