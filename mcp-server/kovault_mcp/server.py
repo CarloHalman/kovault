@@ -17,6 +17,7 @@ import re
 import secrets as _secrets
 from contextlib import contextmanager
 
+import httpx
 from fastmcp import FastMCP
 from psycopg.types.json import Json
 from starlette.concurrency import run_in_threadpool
@@ -562,6 +563,17 @@ def _bm25_terms(terms: list[str]) -> str:
 QUERY_EMBED_TIMEOUT = 12.0
 
 
+def _embedding_endpoint() -> str:
+    """The configured embedding endpoint for a message: scheme, host, port and path only, so a
+    login or token in the URL is never shown."""
+    try:
+        u = httpx.URL(str(db().settings()["embedding"]["endpoint"]))
+        port = f":{u.port}" if u.port else ""
+        return f"{u.scheme}://{u.host}{port}{u.path}".rstrip("/")
+    except Exception:                            # noqa: BLE001 — a bad setting must not hide the real note
+        return "the configured endpoint"
+
+
 def _query_vector(text: str) -> tuple[str | None, str | None]:
     """Embed a lookup query within QUERY_EMBED_TIMEOUT. Returns (vector, None), or (None, note)
     when the embedder is slow or down, so the lookup ranks by keyword, trigram and graph only."""
@@ -569,6 +581,11 @@ def _query_vector(text: str) -> tuple[str | None, str | None]:
         return _embedder().embed(text, timeout=QUERY_EMBED_TIMEOUT), None
     except Exception as e:                       # noqa: BLE001 — any embedder trouble degrades, never fails
         log.warning("lookup: query embedding skipped after %ss: %s", QUERY_EMBED_TIMEOUT, e)
+        if isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout)) or (
+                isinstance(e, OSError) and not isinstance(e, httpx.HTTPError)):
+            # a DNS or connection failure: say so, instead of the raw "Name or service not known"
+            return None, (f"note: the embedding service is unreachable ({_embedding_endpoint()}); "
+                          "ranked by keyword, trigram and graph only")
         return None, (f"note: the embedder did not answer within {QUERY_EMBED_TIMEOUT:g}s; "
                       "ranked by keyword, trigram and graph only")
 
