@@ -146,7 +146,8 @@ def _frontmatter(kind: str, row: dict, rosters: dict | None = None,
     return ["---"] + [f"{k}: {out[k]}" for k in ordered] + ["---"]
 
 
-def render_chunk(h: dict, standalone: bool = True, ids: bool = False) -> str:
+def render_chunk(h: dict, standalone: bool = True, ids: bool = False,
+                 sources: list[str] | None = None) -> str:
     """A chunk = its title then its body. Navigation lives in the body itself as inline
     [text](kind:uuid) links (no separate Related line, no per-chunk summary).
 
@@ -160,11 +161,15 @@ def render_chunk(h: dict, standalone: bool = True, ids: bool = False) -> str:
 
     ids=True (a fetch of a whole page) adds the chunk's 8 character id after its heading, so a
     caller holding the text can name or edit one chunk without an outline call. Export leaves it
-    off, so the exported files are unchanged."""
+    off, so the exported files are unchanged.
+
+    sources is the chunk's source roster (ids), shown as `sources:` in the standalone frontmatter,
+    the key a write takes. None leaves the line out, like any roster nobody queried."""
     heading = h.get("title") or "(intro)"
     if ids and h.get("id"):
         heading += f" ({str(h['id'])[:8]})"
-    lines = (_frontmatter("header", h, skip=frozenset({"body"})) if standalone
+    lines = (_frontmatter("header", h, {"sources": _roster(sources)}, skip=frozenset({"body"}))
+             if standalone
              else [heading])
     lines.append("")                      # blank line so a body starting with a table renders
     lines.append(h.get("body") or "")

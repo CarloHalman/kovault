@@ -886,7 +886,7 @@ def _pick(row: dict, keep: set | None) -> dict:
 # Junction rosters a fetch renders per kind. They are rendered KEYS rather than columns, but a
 # caller reading the output cannot tell the difference, so a column mode names them the same way:
 # a bare list drops the ones it does not name ("exactly those"), the signed form keeps them.
-_ROSTER_KEYS = {"task": ("blockers", "blocking", "related"), "decision": ("related",),
+_ROSTER_KEYS = {"header": ("sources",), "task": ("blockers", "blocking", "related"), "decision": ("related",),
                 "source": ("referenced by",), "group": ("members",)}
 
 
@@ -1341,6 +1341,7 @@ def fetch(
         "status"]` returns exactly those — every entry bare. Do not mix the two forms. Name a field
         by the key you saw (`description`) or by its column (`summary`). `id` always survives, and
         a field that is never rendered (embedding / generated data) is refused, not ignored.
+        A chunk's `sources` roster (the key `write` takes) shows on a chunk fetch; `["-sources"]` drops it.
     members: for `groups` only (C2) — forces the member roster's shape instead of the size
         threshold deciding it. 'full' = labels, 'ids' = ids only, 'count' = just the number, no
         roster at all (cheapest — nothing to page through for a caller who only wants the size).
@@ -1411,7 +1412,13 @@ def fetch(
             parts.append(err)
             continue
         h = db().query_one("SELECT * FROM headers WHERE id=%s", (hid,))
-        parts.append(rnd.render_chunk(_pick(h, keep.get("header"))) if h else f"(chunk {hid} not found)")
+        if not h:
+            parts.append(f"(chunk {hid} not found)")
+            continue
+        srcs = [str(r["source_id"]) for r in db().query(
+            "SELECT source_id FROM header_sources WHERE header_id=%s ORDER BY source_id", (hid,))]
+        parts.append(rnd.render_chunk(_pick(h, keep.get("header")),
+                                      sources=_keep_roster("sources", srcs, keep.get("header"))))
     for tid in tasks or []:
         tid, err = _full_id("tasks", tid)
         if err:
