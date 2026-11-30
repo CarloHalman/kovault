@@ -157,9 +157,12 @@ session (or start a new one) — step 7 below will then work on the first try.
 ## 7. Verify — write a row and watch it become searchable
 
 **Do this every time. It is the only step that can tell a working embedder from a broken one.** A
-misconfigured endpoint looks exactly like a healthy one: the worker treats a connection failure as
-temporary and retries forever without surfacing anything, so writes keep succeeding and search
-quietly stops seeing anything new.
+misconfigured endpoint looks exactly like a healthy one: writes keep succeeding while search
+quietly stops seeing anything new. The worker retries a refused or dropped connection and a server
+error (5xx) with a back off. A timeout or any other error passes the row over; when nothing else
+waits, the row gets one retry of up to 600 seconds, and if that fails the worker gives up on the
+row until it is edited or the server restarts. Each failure is written to `janitor_reports`, and a
+bare `/kovault:janitor` run lists the rows given up on.
 
 1. `write` a task titled `kovault setup probe <random 6 chars>`.
 2. Wait ~10 seconds (writes are fire-and-forget; the embed worker polls every 3s). The probe row
@@ -179,7 +182,8 @@ Then report:
   embedding, so nothing written from now on will be findable by meaning.* Check, in order: the
   embedding endpoint resolves from inside `kovault-mcp`, the model is pulled, the `embedding`
   setting matches what the probe used, and `docker compose -p kovault logs kovault-mcp` for embed
-  worker warnings. Do not report success.
+  worker warnings, then a bare `/kovault:janitor` run: its report lists the rows the worker gave up
+  on. Do not report success.
 - **Nothing written at all** — endpoint, token, or the server being down. `curl -s -o /dev/null
   -w '%{http_code}' <endpoint>` — `401` means the token is wrong, anything else means it is not
   reachable.
