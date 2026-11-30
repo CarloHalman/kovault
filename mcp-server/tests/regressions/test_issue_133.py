@@ -42,7 +42,7 @@ class FakeDB:
                     return contextlib.nullcontext(Cur())
 
                 def commit(self):
-                    pass
+                    return None
             yield Conn()
         return conn_cm()
 
