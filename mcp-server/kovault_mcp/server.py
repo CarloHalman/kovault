@@ -3126,8 +3126,9 @@ mcp.add_middleware(_CallLog())
 
 
 # =======================================================================================
-# the rules served by the server (issue 64): they no longer depend on a file in the user's vault
-# folder. A plain resource, so it works in every protocol era.
+# rules and commands served by the server (issue 64): the rules no longer depend on a file in
+# the user's vault folder, and the update/janitor/help commands need no plugin script.
+# Plain resource and prompt features only, so they work in every protocol era.
 # =======================================================================================
 @mcp.resource("kovault://rules", name="rules", mime_type="text/markdown",
               description="The full Kovault working rules: reading, writing, field names, enums, "
@@ -3135,3 +3136,22 @@ mcp.add_middleware(_CallLog())
 def rules_resource() -> str:
     return rules.RULES
 
+
+@mcp.prompt(name="update", description="Harvest this session's knowledge into Kovault now.")
+def update_prompt() -> str:
+    return rules.UPDATE_PROMPT
+
+
+@mcp.prompt(name="janitor", description="Kovault maintenance: diagnose (bare) or act with flags "
+                                        "-lint -dedupe -embed -relink -normalize-people.")
+def janitor_prompt(flag1: str = "", flag2: str = "", flag3: str = "", flag4: str = "",
+                   flag5: str = "") -> str:
+    # Claude Code splits a command's arguments on spaces, one per parameter, so five slots carry
+    # the five flags the janitor tool knows.
+    flags = [f for f in (flag1, flag2, flag3, flag4, flag5) if f.strip()]
+    return rules.JANITOR_PROMPT.format(flags=", ".join(flags) if flags else "none (diagnose only)")
+
+
+@mcp.prompt(name="help", description="List the Kovault commands and how to use them.")
+def help_prompt() -> str:
+    return rules.HELP_PROMPT

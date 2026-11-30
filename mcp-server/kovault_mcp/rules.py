@@ -4,6 +4,9 @@ CORE is the MCP `instructions` text. Claude Code cuts server instructions at 4,0
 without a word, so a test keeps CORE under CORE_MAX. RULES is the full rules document, served as the
 resource kovault://rules. Rules that belong to one tool also sit in that tool's description
 (see server.py). The plugin's templates/CLAUDE.md carries the same rules for old installs.
+
+The server prompts update, janitor and help live here too: they replace the plugin commands of the
+same names and need no local file or plugin script.
 """
 
 CORE_MAX = 3800
@@ -113,3 +116,47 @@ Lives at `vault_path` from `/kovault:setup` (any absolute path: Documents, a pro
 - `CLAUDE.md` and `AGENTS.md`: an older copy of these rules, loaded at SessionStart by older plugins. The server rules win over it.
 """
 
+
+UPDATE_PROMPT = """\
+Harvest step. Writes are always immediate; this is the deliberate "capture what we learned" moment.
+
+1. Review this session's conversation for anything worth keeping: new facts, changed facts, decisions made, tasks agreed, sources used.
+2. For each candidate, `lookup` first to see if it already exists:
+   - Not present: `write` a new block (a page and chunks, or a task, decision or source as fits).
+   - Present but changed: `fetch` it, then `write` the change (supersede a whole page by writing the new one and setting the old page's `lifecycle: archived`).
+3. Record decisions as `decisions` rows and agreed work as `tasks`. Link related content with normal `[text](kind:uuid)` markdown: the server turns it into graph edges.
+4. Group related items via `write` (a `type: group` block, with `members:` or `members_add:` for the roster) if a project, topic or area is emerging.
+5. Task status recheck (scoped). For tasks referenced this session, plus tasks belonging to any project or group discussed this session, check their `status` is still right and fix it with `write` (for example `status: done` on work that finished; `done` stamps `completed_at` automatically). Do NOT sweep every task in the vault: keep it to what this session actually touched.
+
+Keep it tight: only durable knowledge, not chit chat. Report what you wrote as one line per write, in the format `<action> - <title> <table>` (for example `updated: Release notes pages`). No preamble and no recap paragraph.
+"""
+
+JANITOR_PROMPT = """\
+Run Kovault maintenance with the Kovault `janitor` tool. Pass these flags as the tool's `flags` list: {flags}
+
+- Bare (no flags): diagnose only. It runs the checks, writes a `janitor_reports` row (report, advice, counts) and changes nothing. The report can also list rows the embed worker gave up on (table, short id and title). Such a row needs an edit, a split into smaller chunks, or a shorter text before it can be embedded.
+- `-lint`: fix structure. Renumber header indexes to be contiguous, and prune redundant task dependency edges (drop a direct block that is already implied through an intermediate).
+- `-dedupe`: merge duplicate sources (same sha256) and identical headers. Losers are trashed, never deleted.
+- `-embed`: re-embed any row with `embedded_at < updated_at` or null. This also retries rows the embed worker gave up on, because they still match that condition. It runs inside the call and walks every matching row one after another, without the worker's give up logic, so it can be slow or stop at a row that cannot be embedded. That row needs an edit, a split or a shorter text.
+- `-relink`: re-resolve wikilinks over all live rows, so forward references become graph edges once their targets exist.
+- `-normalize-people`: collapse differences in casing in the people fields.
+
+There is no delete flag: nothing is ever hard-deleted, trash is the terminal state. After the run, summarise the returned report and counts for the user.
+"""
+
+HELP_PROMPT = """\
+Show the user this list of Kovault commands. Kovault is a knowledge vault backed by Postgres, reached through the Kovault MCP server.
+
+From the server (always available):
+- /mcp__kovault__help: this list.
+- /mcp__kovault__update: harvest. Review this session and write new or changed knowledge to Kovault now.
+- /mcp__kovault__janitor: maintenance. A bare run diagnoses only. The flags -lint, -dedupe, -embed, -relink and -normalize-people do work; give them as separate words after the command.
+
+From the Kovault plugin (it needs the local disk, the shell or web fetch):
+- /kovault:setup: first run. Point the plugin at the MCP endpoint and set your local config (username, nickname, update mode, Kovault folder).
+- /kovault:settings: change your local config any time (username, nickname, update mode).
+- /kovault:ingest: add pasted text, a webpage, attached files, or anything in `_inbox` to Kovault.
+- /kovault:export: download Kovault to a folder as an OKF markdown bundle (no AI, no context bloat).
+
+Also remind them how knowledge is reached: you never write SQL. You use the Kovault MCP tools `lookup` (hybrid search), `fetch`, `snippet`, `write` (create, update and trash every entity) and `rows` (backup only). Always `lookup` before answering and `fetch` before editing. The full rules are the resource kovault://rules.
+"""
