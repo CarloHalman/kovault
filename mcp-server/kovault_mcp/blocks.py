@@ -182,14 +182,20 @@ def _count_extra_templates(body: str) -> int:
     `type:` line, so a `---` fence inside `body` whose next non-blank line is a `type:` key marks
     another `---`-fenced template joined into this one array element — `_split` only parses the
     first, and the rest would be silently swallowed into this body and lost. Counts those; a plain
-    `---` body rule (next non-blank line is prose) is not one.
+    `---` body rule (next non-blank line is prose) is not one, and neither is a `---` inside a fenced
+    code block (a body may show the template format it is written in).
     `type:`-after-fence heuristic, not full fence-pair validation — a header body that
     literally documents `---`/`type:` lines would false-positive; upgrade to a real fence-pair scan
     if that ever bites."""
     lines = body.splitlines()
     extra = 0
+    fence = None                  # the ``` or ~~~ marker of the open code fence, if any
     for i, ln in enumerate(lines):
-        if ln.strip() != "---":
+        mark = ln.lstrip()[:3]
+        if mark in ("```", "~~~"):        # a fence opens or closes: a --- inside it is body text
+            fence = None if fence == mark else (fence or mark)
+            continue
+        if fence or ln.strip() != "---":
             continue
         nxt = next((l for l in lines[i + 1:] if l.strip()), "")   # first non-blank after the fence
         if nxt.split(":", 1)[0].strip() == "type":
