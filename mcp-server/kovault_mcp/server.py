@@ -1028,7 +1028,7 @@ def lookup(
             return err
         rows = db().query(
             "SELECT id, index, title, blurb FROM headers "
-            "WHERE page_id=%s AND trashed_at IS NULL ORDER BY index",
+            "WHERE page_id=%s AND trashed_at IS NULL AND lifecycle <> 'archived' ORDER BY index",
             (outline_page,),
         )
         lines = ["PAGE OUTLINE", "index | id | title | blurb"]
