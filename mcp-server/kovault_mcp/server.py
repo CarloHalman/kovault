@@ -3177,7 +3177,8 @@ async def relocate_sources(request: Request):
 
 
 # =======================================================================================
-# page-meta  (cheap staleness probe — the fetch-dedup PreToolUse hook checks updated_at, F1)
+# page-meta  (cheap staleness probe for the fetch dedup hook of plugins before 1.7.0, F1; kept so
+#             those plugins keep working, issue 130)
 # =======================================================================================
 
 @mcp.custom_route("/page-meta", methods=["GET"])

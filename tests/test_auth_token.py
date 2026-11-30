@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""B2 client side: the three Python HTTP callers send `Authorization: Bearer <token>` when
+"""B2 client side: the Python HTTP callers send `Authorization: Bearer <token>` when
 ~/.kovault/config.json has `auth_token`, send nothing when it does not (the silent upgrade path),
 and never leak the token anywhere on a 401 — no output, no stderr, no exception message.
 
 No server involved: `urllib.request.urlopen` is monkeypatched at the module level for each of
-kovault_export.py / pre_tool_use.py / post_tool_use.py, loaded directly from their file paths
+kovault_export.py and post_tool_use.py, loaded directly from their file paths
 since they are plain scripts, not an installed package.
 
 Run: python3 -m unittest tests/test_auth_token.py -v   (stdlib only, no dependencies)
@@ -96,39 +96,6 @@ class TestExportScript(unittest.TestCase):
 
 
 class TestPreToolUseHook(unittest.TestCase):
-    def test_no_token_sends_no_auth_header(self):
-        captured = {}
-        with mock.patch.object(pre_mod.urllib.request, "urlopen",
-                               _capturing_urlopen(captured, b'{"a": "b"}')):
-            out = pre_mod._current_updated("http://x", ["a"], None)
-        self.assertIsNone(captured["req"].get_header("Authorization"))
-        self.assertEqual(out, {"a": "b"})
-
-    def test_token_is_sent_as_bearer(self):
-        captured = {}
-        with mock.patch.object(pre_mod.urllib.request, "urlopen", _capturing_urlopen(captured)):
-            pre_mod._current_updated("http://x", ["a"], TOKEN)
-        self.assertEqual(captured["req"].get_header("Authorization"), f"Bearer {TOKEN}")
-
-    def test_401_fails_open_never_raises_and_never_prints_the_token(self):
-        buf = io.StringIO()
-        with mock.patch.object(pre_mod.urllib.request, "urlopen", _raising_urlopen(_http_401)), \
-             mock.patch.object(sys, "stderr", buf):
-            out = pre_mod._current_updated("http://x", ["a"], "wrong-token")
-        self.assertIsNone(out)                       # fails open: dedup allows the fetch
-        self.assertNotIn("wrong-token", buf.getvalue())
-        self.assertIn("401", buf.getvalue())          # but it is distinguishable in stderr
-
-    def test_unrelated_failure_stays_fully_silent(self):
-        buf = io.StringIO()
-        with mock.patch.object(pre_mod.urllib.request, "urlopen",
-                               _raising_urlopen(lambda req: TimeoutError("boom"))), \
-             mock.patch.object(sys, "stderr", buf):
-            out = pre_mod._current_updated("http://x", ["a"], None)
-        self.assertIsNone(out)
-        self.assertEqual(buf.getvalue(), "")          # unchanged behaviour for every other failure
-
-
     def test_sql_tool_is_not_gated_by_debug(self):
         # the server checks sql rights per token; the hook no longer denies the call
         stdin = io.StringIO(json.dumps({"tool_name": "mcp__kovault__sql", "tool_input": {}}))
