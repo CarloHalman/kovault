@@ -251,7 +251,13 @@ def parse_block(text: str) -> dict:
             fields[col] = val
     body_warns: list[str] = []
     if kind == "header":
-        fields["body"] = body or None
+        # Body text after the fence replaces the body. No body at all leaves it alone: an omitted
+        # field is unchanged (same rule as every other field), so a blurb-only update cannot empty
+        # a chunk. An empty `body:` line in the frontmatter is the explicit way to clear it.
+        if body:
+            fields["body"] = body
+        elif "body" in raw and not (raw["body"] or "").strip():
+            fields["body"] = None
     elif kind != "page" and body.strip():
         # A chunk STORES its body; a page renders its document (title + chunks) after the fence and
         # legitimately round-trips with one, so neither warns. Every other kind renders an empty
@@ -270,7 +276,8 @@ def parse_block(text: str) -> dict:
     trashed = tv is not None and tv.strip().lower() in ("true", "yes", "1")
     out = {"kind": kind, "table": TABLE[kind], "id": raw.get("id") or None,
            "fields": fields, "trashed": trashed,
-           "warnings": _detect_anomalies(kind, raw) + body_warns}
+           "warnings": _detect_anomalies(kind, {k: v for k, v in raw.items() if not (
+               kind == "header" and k == "body" and not (v or "").strip())}) + body_warns}
     if tv is not None and not trashed:
         out["revive"] = True
     if jkey and jkey in raw:                    # full roster: present -> reconcile (empty clears all)
