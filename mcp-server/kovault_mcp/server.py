@@ -1235,6 +1235,23 @@ def _short_id(v) -> str:
     return str(v)[:8]
 
 
+def _kind_of_id(rid: str) -> tuple[str | None, str | None]:
+    """(kind, error) for an id given without its kind, a full uuid or a short prefix. The id must
+    match rows in exactly one table, trashed rows included (fetch reaches those). Same lookup as
+    _infer_kind, but a miss or a clash is an error here, not a default to a page."""
+    pat = str(rid) + "%"
+    tables = [("pages", "page")] + _KIND_TABLES
+    rows = db().query(" UNION ALL ".join(f"(SELECT '{t}' AS t FROM {t} WHERE id::text LIKE %s LIMIT 2)"
+                                         for t, _ in tables), [pat] * len(tables))
+    kinds = [k for t, k in tables if any(r["t"] == t for r in rows)]
+    if not rows:
+        return None, f"(id starting '{rid}' not found)"
+    if len(rows) > 1:                       # two rows: two tables, or two rows of one table
+        return None, (f"(ambiguous id prefix '{rid}': {len(rows)} matches in {', '.join(kinds)}; "
+                      f"use the list for its kind, such as tasks=[...])")
+    return kinds[0], None
+
+
 @mcp.tool
 def fetch(
     pages: list[str] | None = None,
@@ -1246,6 +1263,8 @@ def fetch(
     outline: bool = False,
     columns: list[str] | None = None,
     members: str | None = None,
+    id: str | None = None,
+    ids: list[str] | None = None,
 ) -> str:
     """Render full entities by id: whole pages, single chunks (headers), tasks, decisions,
     sources, or groups. Every id list (`pages`, `headers`, etc.) may hold a short unique prefix
@@ -1264,11 +1283,27 @@ def fetch(
         roster at all (cheapest — nothing to page through for a caller who only wants the size).
         Omit to keep today's behaviour (labels under 25 members, ids-only above). `columns=
         ["-members"]` drops the roster entirely first; combined with that, `members` has nothing
-        left to act on and is a no-op."""
+        left to act on and is a no-op.
+    id / ids: ids whose kind you do not know (or did not sort): each is looked up in every table
+        and fetched as the kind it belongs to. A prefix that matches nothing, or several kinds, is
+        reported by name. The per kind lists above stay the exact way."""
     members = _norm_table(members)       # a double-encoding client sends '"full"' (issue 83)
     if members not in (None, "full", "ids", "count"):
         return f"(fetch: members must be 'full', 'ids' or 'count' — got {members!r})"
     parts: list[str] = []
+    if id or ids:                  # agents guess these: find each id's kind (issue 61)
+        lists = {"page": list(pages or []), "header": list(headers or []), "task": list(tasks or []),
+                 "decision": list(decisions or []), "source": list(sources or []),
+                 "group": list(groups or [])}
+        for rid in ([id] if isinstance(id, str) else list(id or [])) + list(ids or []):
+            rid = _norm_table(str(rid))
+            kind, err = _kind_of_id(rid)
+            if err:
+                parts.append(err)
+            else:
+                lists[kind].append(rid)
+        pages, headers, tasks, decisions, sources, groups = (
+            lists[k] for k in ("page", "header", "task", "decision", "source", "group"))
     # Resolved ONCE per kind — the answer is the same for every row of a table — and only when the
     # caller asked, so the default path is untouched (I1).
     keep: dict[str, set | None] = {}
