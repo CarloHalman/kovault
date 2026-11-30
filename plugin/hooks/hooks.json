@@ -14,14 +14,6 @@
         ]
       }
     ],
-    "PreToolUse": [
-      {
-        "matcher": "mcp__kovault__.*",
-        "hooks": [
-          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/pre_tool_use.py\"" }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
         "matcher": "mcp__kovault__.*",

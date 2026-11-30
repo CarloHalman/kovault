@@ -31,7 +31,6 @@ def _load(name: str, relpath: str):
 
 
 export_mod = _load("kovault_export", "scripts/kovault_export.py")
-pre_mod = _load("pre_tool_use", "hooks/pre_tool_use.py")
 post_mod = _load("post_tool_use", "hooks/post_tool_use.py")
 
 
@@ -93,15 +92,6 @@ class TestExportScript(unittest.TestCase):
         self.assertIn("401", msg)
         self.assertNotIn(TOKEN, msg)
         self.assertIn("setup", msg)          # points the user somewhere to fix it
-
-
-class TestPreToolUseHook(unittest.TestCase):
-    def test_sql_tool_is_not_gated_by_debug(self):
-        # the server checks sql rights per token; the hook no longer denies the call
-        stdin = io.StringIO(json.dumps({"tool_name": "mcp__kovault__sql", "tool_input": {}}))
-        with mock.patch.object(sys, "stdin", stdin), \
-             mock.patch.object(pre_mod, "CONFIG", Path("/nonexistent/config.json")):
-            pre_mod.main()                           # no SystemExit(2)
 
 
 class TestPostToolUseHook(unittest.TestCase):

@@ -233,11 +233,14 @@ CREATE TABLE debug_log (
   result         text,                          -- raw tool result (server return), capped; token
                                                 --   cost is recomputable from this + the raw fields
   result_tokens  integer,                      -- convenience estimate of result token cost (chars/4)
-  duration_ms    integer,                      -- client-measured tool-call round-trip latency
-                                                --   (plugin hook), NOT server compute time
+  duration_ms    integer,                      -- server time of the call (server row); rows of
+                                                --   plugins before 1.7.0: client round trip latency
   last_user_msg  text,                         -- the user message that led here
-  assistant_text text                          -- Claude's text this turn up to the tool call
+  assistant_text text,                         -- Claude's text this turn up to the tool call
+  tool_use_id    text                          -- the client's id of the call: joins the plugin's
+                                                --   conversation text to the server's row (1.7.0)
 );
+CREATE INDEX debug_log_tool_use_id ON debug_log (tool_use_id);
 
 -- ---------------- Vector indexes (pgvector hnsw, halfvec) ----------------
 CREATE INDEX ON sources   USING hnsw (summary_embedding halfvec_cosine_ops);

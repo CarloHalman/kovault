@@ -1,60 +1,24 @@
 #!/usr/bin/env python3
-"""PostToolUse hook. When local `debug` is on, log the Kovault tool call to
-the `debug_log` table via the server's /debug-log route: tool, inputs, result shape, latency,
-and the conversation context (last user message + assistant text so far) that the server never
-sees. Matched to `mcp__kovault__.*` in hooks.json. Stdlib only; never blocks the turn (exits 0).
+"""PostToolUse hook. When local `debug` is on, send the conversation side of a Kovault tool call
+to the server's /debug-log route: the last user message and the assistant text that led to the
+call, with Claude Code's id of the call and the session. The server logs the call itself (tool,
+inputs, result, server time) when its own debug setting is on, and joins this text to that row
+by the call id. Matched to `mcp__kovault__.*` in hooks.json. Stdlib only; never blocks the turn.
 
 The transcript JSONL format is internal to Claude Code and may change between versions, so the
 extraction below is best-effort and degrades to empty context rather than failing the turn."""
 import json
 import sys
-import tempfile
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 CONFIG = Path.home() / ".kovault" / "config.json"
 CAP = 4000        # cap the stored user/assistant text so a row stays reasonable
-RESULT_CAP = 50000  # cap the stored raw result (result_tokens keeps the full-length estimate)
 
 def _base(endpoint: str) -> str:
     e = (endpoint or "").rstrip("/")
     return e[:-4] if e.endswith("/mcp") else e
-
-
-def _duration_ms(tuid: str | None):
-    # Client-measured tool-call round-trip latency (this plugin hook: PreToolUse stamp -> now),
-    # NOT server compute time — it includes network + queue. Do not read it as server write time.
-    if not tuid:
-        return None
-    try:
-        p = Path(tempfile.gettempdir()) / f"kovault-debug-{tuid}"
-        start = float(p.read_text(encoding="utf-8"))
-        try:
-            p.unlink()
-        except Exception:
-            pass
-        return int((time.time() - start) * 1000)
-    except Exception:
-        return None
-
-
-def _resp_str(resp) -> str:
-    try:
-        return resp if isinstance(resp, str) else json.dumps(resp)
-    except Exception:
-        return str(resp)
-
-
-def _summary(resp) -> str:
-    s = _resp_str(resp)
-    return f"{len(s)} chars / {s.count(chr(10)) + 1} lines"
-
-
-def _tokens(resp) -> int:
-    """Rough token cost of the tool result (chars / 4) — what it costs to read into context."""
-    return len(_resp_str(resp)) // 4
 
 
 def _role(e: dict) -> str:
@@ -129,11 +93,7 @@ def main() -> None:
         "session_id": data.get("session_id"),
         "user": cfg.get("username"),
         "tool": tool.split("__")[-1] or tool,     # mcp__kovault__lookup -> lookup
-        "tool_input": data.get("tool_input"),
-        "result_summary": _summary(data.get("tool_response")),
-        "result": _resp_str(data.get("tool_response"))[:RESULT_CAP],
-        "result_tokens": _tokens(data.get("tool_response")),
-        "duration_ms": _duration_ms(tuid),
+        "tool_use_id": tuid,
         "last_user_msg": last_user,
         "assistant_text": assistant_text,
     }

@@ -3201,19 +3201,52 @@ async def page_meta(request: Request):
 # debug-log  (opt-in query trace — written by the plugin's PostToolUse hook, design/settings.md)
 # =======================================================================================
 
+def _debug_log_has_call_id() -> bool:
+    """Whether debug_log has the tool_use_id column (migrate_1.7.0.sql). Without it the server row
+    and the plugin row of one call stay two rows, and nothing fails."""
+    try:
+        return "tool_use_id" in _cols("debug_log")
+    except Exception:
+        return False
+
+
 @mcp.custom_route("/debug-log", methods=["POST"])
 async def debug_log_ingest(request: Request):
-    """Record one Kovault tool call in debug_log. Only the client holds the transcript, so the
-    PostToolUse hook posts here (tool, inputs, result shape, latency, session, and the user
-    message + Claude text that led to the call). Gated client-side by the local `debug` flag."""
+    """Record the conversation side of one Kovault tool call in debug_log. Only the client holds
+    the transcript, so the PostToolUse hook posts here the user message and the Claude text that
+    led to the call, with the client's call id (`tool_use_id`) and session. The server already
+    wrote the call itself (tool, inputs, result, server time) when its own debug setting is on, so
+    the text is added to that row (issue 131). With no such row, or a plugin before 1.7.0 that
+    sends no call id, it becomes a row of its own. Gated client-side by the local `debug` flag."""
     body = await request.json() or {}
     tool = body.get("tool")
     if not tool:
         return JSONResponse({"error": "tool required"}, status_code=400)
+    call_id = str(body.get("tool_use_id") or "")[:128] or None
+    if call_id and not await run_in_threadpool(_debug_log_has_call_id):
+        call_id = None
 
     def _do() -> str:
         with db().connection() as conn:
             with conn.cursor() as cur:
+                if call_id:
+                    cur.execute(
+                        "UPDATE debug_log SET session_id = coalesce(%s, session_id), "
+                        "last_user_msg = %s, assistant_text = %s WHERE tool_use_id = %s RETURNING id",
+                        (body.get("session_id"), body.get("last_user_msg"),
+                         body.get("assistant_text"), call_id))
+                    hit = cur.fetchone()
+                    if hit:
+                        conn.commit()
+                        return str(hit["id"])
+                    cur.execute(
+                        "INSERT INTO debug_log (session_id, edited_by, tool, tool_use_id, "
+                        "last_user_msg, assistant_text) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+                        (body.get("session_id"), body.get("user"), tool, call_id,
+                         body.get("last_user_msg"), body.get("assistant_text")))
+                    rid = str(cur.fetchone()["id"])
+                    conn.commit()
+                    return rid
                 # duration_ms is client-measured tool-call round-trip latency (plugin PostToolUse
                 # hook), NOT server compute time — do not read it as server write time.
                 cur.execute(
@@ -3273,16 +3306,39 @@ class _CallLog(ToolMiddleware):
             session = context.fastmcp_context.session_id
         except Exception:                        # no session outside a client request
             session = None
+        row = (session, _identity()[0], context.message.name, Json(context.message.arguments),
+               summary, text[:50000], len(text) // 4, duration)
+        call_id = _client_call_id(context)
         with db().connection() as conn:
             with conn.cursor() as cur:
-                cur.execute(
-                    "INSERT INTO debug_log (session_id, edited_by, tool, tool_input, "
-                    "result_summary, result, result_tokens, duration_ms) "
-                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-                    (session, _identity()[0], context.message.name,
-                     Json(context.message.arguments), summary,
-                     text[:50000], len(text) // 4, duration))
+                if call_id and _debug_log_has_call_id():
+                    cur.execute(
+                        "INSERT INTO debug_log (session_id, edited_by, tool, tool_input, "
+                        "result_summary, result, result_tokens, duration_ms, tool_use_id) "
+                        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)", row + (call_id,))
+                else:
+                    cur.execute(
+                        "INSERT INTO debug_log (session_id, edited_by, tool, tool_input, "
+                        "result_summary, result, result_tokens, duration_ms) "
+                        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)", row)
             conn.commit()
+
+
+# The id Claude Code gives each tool call in the request meta. Its PostToolUse hook gets the same id,
+# so the plugin's conversation text can join the server's row of that call (issue 131).
+CLIENT_CALL_ID_KEY = "claudecode/toolUseId"
+
+
+def _client_call_id(context) -> str | None:
+    try:
+        meta = context.fastmcp_context.request_context.meta
+    except Exception:                            # no request: in process, or outside a call
+        return None
+    if meta is None:
+        return None
+    value = meta.get(CLIENT_CALL_ID_KEY) if isinstance(meta, dict) else (
+        (getattr(meta, "model_extra", None) or {}).get(CLIENT_CALL_ID_KEY))
+    return str(value)[:128] if value else None
 
 
 mcp.add_middleware(_CallLog())

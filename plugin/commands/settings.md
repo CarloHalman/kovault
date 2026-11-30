@@ -17,9 +17,10 @@ Change the user's **local** Kovault config (per-user, on this machine).
    there wasn't one), and re-adds it with the same headers `/kovault:setup` uses. Report its
    one-line summary, and remind the user to restart the session (new MCP config is only read at
    session start).
-4. **Debug mode** (`debug`: true/false, default false): when on, the PostToolUse hook logs every
-   Kovault tool call (tool, inputs, result shape, **token cost**, latency, and the user message + your
-   text that led to it) into the `debug_log` table. If the user is toggling debug, confirm on or
+4. **Debug mode** (`debug`: true/false, default false): when on, the PostToolUse hook sends the
+   user message and your text that led to each Kovault tool call to the `debug_log` table. The
+   server logs the call itself (tool, inputs, result, **token cost**, server time) when its own
+   `debug` setting is on, and the text joins that row. If the user is toggling debug, confirm on or
    off explicitly; it stays off unless they ask for it.
    The raw read-only `sql` tool does not depend on this flag: the server opens it only when its own
    `debug` setting is on and only for a token with the `sql` right. Turning debug on here does not
