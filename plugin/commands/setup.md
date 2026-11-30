@@ -22,7 +22,7 @@ Use anything provided in `$ARGUMENTS`, otherwise ask concisely:
   `manual` (only on `/kovault:update`).
 - **Local Kovault folder** — **ask where they want it** and accept any absolute path. Different
   users keep it in different places: a Documents subfolder, a project directory, a drive root, a
-  synced vault, etc. This folder holds `CLAUDE.md`, the `_inbox/` drop folder, and the `sources/`
+  synced vault, etc. This folder holds the `_inbox/` drop folder and the `sources/`
   folder where in-context originals are saved on ingest.
 
 Also establish **whether the backend runs on this machine**. It changes the next two steps: if it
@@ -126,12 +126,10 @@ At the chosen path (create if missing):
 <vault_path>/
   _inbox/            drop files here for /kovault:ingest
   sources/           every ingested original is moved/saved here (durable copy)
-  CLAUDE.md          copy the plugin's templates/CLAUDE.md here
-  AGENTS.md          copy the plugin's templates/AGENTS.md here
 ```
 
-Use `mkdir -p` for `_inbox/` and `sources/`, and copy `CLAUDE.md`/`AGENTS.md` from the plugin's
-`templates/` folder into `<vault_path>/` (the SessionStart hook loads `CLAUDE.md`).
+Use `mkdir -p` for `_inbox/` and `sources/`. Write no `CLAUDE.md` or `AGENTS.md` there: the
+working rules come from the server (the resource `kovault://rules`).
 
 ## 6. Write the config and register the server
 

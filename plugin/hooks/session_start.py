@@ -2,8 +2,9 @@
 """SessionStart hook.
 
 Checks the MCP endpoint is reachable and injects the local config (username/nickname +
-update mode) and the Kovault CLAUDE.md into context, before the model does any work. Stdlib
-only — runs in the user's environment (Windows/macOS/Linux).
+update mode) into context, before the model does any work. The working rules come from the
+server, so no CLAUDE.md is loaded from the vault folder. Stdlib only — runs in the user's
+environment (Windows/macOS/Linux).
 """
 import json
 import socket
@@ -13,6 +14,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 CONFIG = Path.home() / ".kovault" / "config.json"
+# Written once the old vault rules files have been dealt with, so it happens only once.
+RETIRED_MARKER = Path.home() / ".kovault" / "rules-files-retired"
 
 
 def load_config() -> dict:
@@ -20,6 +23,27 @@ def load_config() -> dict:
         return json.loads(CONFIG.read_text(encoding="utf-8"))
     except Exception:
         return {}
+
+
+def retire_rules_files(vault_path: str, marker: Path = RETIRED_MARKER) -> None:
+    """Once, rename the vault CLAUDE.md and AGENTS.md of older plugins to .bak.
+
+    The server serves the rules now, and Claude Code also loads a CLAUDE.md from a folder someone
+    works in, so an old copy would be read as well. An existing .bak is never overwritten and
+    nothing is deleted.
+    """
+    if marker.exists():
+        return
+    try:
+        for name in ("CLAUDE.md", "AGENTS.md"):
+            src = Path(vault_path) / name
+            dst = Path(vault_path) / (name + ".bak")
+            if src.is_file() and not dst.exists():
+                src.rename(dst)
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.touch()
+    except Exception:
+        pass
 
 
 # Seconds to wait before each retry. The server can need about 17 seconds after a cold boot to
@@ -69,9 +93,7 @@ def main() -> None:
             lines.append(f"WARNING: Kovault MCP endpoint {endpoint} is not reachable — check the server.")
         vault_path = cfg.get("vault_path")
         if vault_path:
-            claude_md = Path(vault_path) / "CLAUDE.md"
-            if claude_md.is_file():
-                lines.append("\n--- Kovault CLAUDE.md ---\n" + claude_md.read_text(encoding="utf-8"))
+            retire_rules_files(vault_path)
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",

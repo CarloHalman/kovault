@@ -1,12 +1,10 @@
 """Issue 30: grouptype / sourcetype are documented, a wrong key is called out, and a missing
 required field gives a clear error instead of a raw NOT NULL one."""
-import pathlib
 import unittest
 
 from kovault_mcp import blocks as bl
+from kovault_mcp import rules
 from tests import test_write_batch as twb
-
-DOC = pathlib.Path(__file__).resolve().parents[3] / "plugin" / "templates" / "CLAUDE.md"
 
 
 GROUP_NOT_NULL = 'null value in column "type" of relation "groups" violates not-null constraint'
@@ -55,7 +53,7 @@ class TestKeysAndErrors(twb.BatchCase):
 
 class TestDocs(unittest.TestCase):
     def test_field_table_names_the_keys(self):
-        text = DOC.read_text()
+        text = rules.RULES
         self.assertIn("`grouptype:`", text)
         self.assertIn("`sourcetype:`", text)
         self.assertNotIn("group type `project|topic|area`, group `status`", text)   # keyless text gone

@@ -10,7 +10,6 @@ def test_write_docstring_states_rule():
     assert SENTENCE in text
 
 
-def test_templates_state_rule():
-    for name in ("CLAUDE.md", "AGENTS.md"):
-        text = (ROOT / "plugin/templates" / name).read_text()
-        assert SENTENCE in text, name
+def test_rules_state_rule():
+    text = (ROOT / "mcp-server/kovault_mcp/rules.py").read_text()
+    assert SENTENCE in text

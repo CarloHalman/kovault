@@ -17,7 +17,7 @@ structures it; the Kovault MCP server does the embedding, linking and source att
    - Compute each chunk's **path** = `page.title > H1 > H2 > H3` (drop H1 if it equals the
      page title). Keep one idea per chunk so embeddings stay clean.
    - Keep the chunk **title** concise (**≤ 64 chars**); if a heading is longer, use a short
-     title and let the full heading live in the body. (Field limits: see Kovault `CLAUDE.md`.)
+     title and let the full heading live in the body. (Field limits: see the resource `kovault://rules`.)
 
 3. **Create the source row** first via `write` (a `type: source` block) with `sourcetype`,
    `reference` (path/url), a `sha256` of the original, and a short `description`.

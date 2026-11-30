@@ -24,10 +24,6 @@ import urllib.request
 from pathlib import Path
 
 CONFIG = Path.home() / ".kovault" / "config.json"
-# CLAUDE.md / AGENTS.md template fallbacks (used only if the current Kovault folder lacks them).
-TEMPLATE_DIRS = [
-    Path(__file__).resolve().parent.parent / "templates",   # plugin/templates/
-]
 
 
 def load_config() -> dict:
@@ -40,24 +36,11 @@ def save_config(cfg: dict) -> None:
     CONFIG.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
 
 
-def _find_template(name: str, prefer: Path | None) -> Path | None:
-    for d in ([prefer] if prefer else []) + TEMPLATE_DIRS:
-        if d and (d / name).exists():
-            return d / name
-    return None
-
-
-def scaffold(path: Path, rules_from: Path | None) -> None:
-    """Create _inbox/ and sources/, and copy CLAUDE.md/AGENTS.md (from the current Kovault folder
-    when possible, else a bundled template)."""
+def scaffold(path: Path) -> None:
+    """Create _inbox/ and sources/. The working rules come from the server, so no CLAUDE.md or
+    AGENTS.md is written."""
     (path / "_inbox").mkdir(parents=True, exist_ok=True)
     (path / "sources").mkdir(parents=True, exist_ok=True)
-    for name in ("CLAUDE.md", "AGENTS.md"):
-        src = _find_template(name, rules_from)
-        if src:
-            shutil.copyfile(src, path / name)
-        else:
-            print(f"note: no {name} template found; copy it into {path} yourself", file=sys.stderr)
 
 
 def base_url(endpoint: str) -> str:
@@ -86,7 +69,7 @@ def main() -> None:
     target = Path(args.new or args.move).expanduser().resolve()
 
     if args.new:
-        scaffold(target, rules_from=old if old.exists() else None)
+        scaffold(target)
         cfg["vault_path"] = str(target)
         save_config(cfg)
         print(f"scaffolded fresh Kovault at {target}")
