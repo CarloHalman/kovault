@@ -3,7 +3,7 @@
 CORE is the MCP `instructions` text. Claude Code cuts server instructions at 4,096 characters
 without a word, so a test keeps CORE under CORE_MAX. RULES is the full rules document, served as the
 resource kovault://rules. Rules that belong to one tool also sit in that tool's description
-(see server.py). The plugin's templates/CLAUDE.md carries the same rules for old installs.
+(see server.py).
 
 The server prompts update, janitor and help live here too: they replace the plugin commands of the
 same names and need no local file or plugin script.
@@ -85,7 +85,7 @@ This Kovault is a knowledge vault. Ingested knowledge lives in PostgreSQL, not i
 
 ## Output efficiency (spend few tokens)
 - Do the Kovault ops, then answer. Do not narrate each `lookup`, `fetch` or write as you go.
-- No long recap after `/kovault:ingest`, `/kovault:update` or `/kovault:janitor`: one line saying what changed plus the id.
+- No long recap after `/kovault:ingest`, `/mcp__kovault__update` or `/mcp__kovault__janitor`: one line saying what changed plus the id.
 - Never restate a fetched page or chunk in more words than it holds. Quote the needed line or cite its id; do not re-describe what the user can already read.
 - Lead with the answer, skip preamble.
 - **Name entities by title, never by bare id.** When you mention a page, task, decision, source or group in chat, refer to it by its title (e.g. "finished the *making-things-better* task"), not its UUID. Ids are for tool calls and links, not for talking to the user. Never print a bare UUID in chat unless the user explicitly asks for the id.

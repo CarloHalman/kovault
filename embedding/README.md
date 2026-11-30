@@ -44,7 +44,7 @@ CPU-only host? Delete the `deploy.resources` block in `docker-compose.yml`.
 
 Set `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in `../docker/.env` **before first boot**: they
 fill the `embedding` row and the vector width. Afterwards:
-`UPDATE settings SET value = '…' WHERE key = 'embedding';` then `/kovault:janitor -embed`.
+`UPDATE settings SET value = '…' WHERE key = 'embedding';` then `/mcp__kovault__janitor -embed`.
 
 ```sql
 ('embedding', '{"model": "qwen3-embedding:0.6b", "endpoint": "http://embedding:11434", "dims": 1024}')
@@ -57,5 +57,5 @@ truncates to, and it must match the `halfvec(N)` in the schema. Default
 ## Changing the model later
 
 Re-point the `embedding` setting, keep `dims` equal to the `halfvec(N)`, then run
-`/kovault:janitor -embed` to re-embed everything. A model emitting fewer dims than the columns
+`/mcp__kovault__janitor -embed` to re-embed everything. A model emitting fewer dims than the columns
 cannot be used without a schema change and a full re-ingest.
