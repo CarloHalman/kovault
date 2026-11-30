@@ -76,6 +76,9 @@ Issues closed in this release:
   worker settings, #146 setup registers at user scope, #147 server README, #148 small tool text
   slips, #149 settings, hooks and token texts agree.
 - Docker: #90 and #62 choose the embedding model and width at install.
+- Licence: #150 a NOTICE file names the copyright holder, #151 the plugin folder carries LICENSE and
+  NOTICE, #152 plugin.json declares the licence, #153 the server package names its author, #154
+  THIRD-PARTY-LICENSES covers the base images and transitive dependencies.
 - Plugin: #95 no false warning at SessionStart, since the port probe is gone, #115 update reports one line per write, #33 the
   name rule no longer opens every reply, #68 a task may be in several groups, #36 field names per row
   type, #10 three 1.5.2 behaviours documented, #9 documentation address as bind example, #8 setup
