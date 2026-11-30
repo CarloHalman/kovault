@@ -29,6 +29,7 @@ from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from . import __version__
 from . import blocks as bl
 from . import embedding_text as et
 from . import export as export_mod
@@ -42,7 +43,7 @@ from .links import SHORT_LINK_RE, parse_links, parse_obsidian_links
 from . import tokens as tk
 
 log = logging.getLogger("kovault_mcp")
-mcp = FastMCP("kovault", instructions=rules.CORE)
+mcp = FastMCP("kovault", instructions=rules.CORE, version=__version__)
 
 
 # =======================================================================================
