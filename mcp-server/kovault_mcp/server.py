@@ -111,6 +111,8 @@ _EMBED_CACHE: dict = {}
 SEARCH_LIMIT = 50            # per-signal candidate cap before fusion
 ROWS_LIMIT_CAP = 200        # hard cap for the rows backup tool
 ROWS_OPS = {"=", "!=", ">", "<", ">=", "<=", "ilike", "in"}
+_OP_ALIASES = {"eq": "="}     # a word agents guess for "="
+_OPS_TEXT = ", ".join(sorted(ROWS_OPS | set(_OP_ALIASES)))
 SUBTYPE_KIND = {"sources": "source", "tasks": "task", "decisions": "decision", "pages": "page"}
 _KIND_OF = {t: k for k, t in bl.TABLE.items()}   # pages -> page, headers -> header, ... (I1)
 DEFAULT_PAGE_TYPE = "note"   # pages.type is free-text (OKF passes it through); default when unset
@@ -719,6 +721,14 @@ def _filter_clause(table: str, col: str, op: str, val) -> tuple[str, object]:
             return f"%s = ANY({col})", val
         if op == "ilike":
             return f"EXISTS (SELECT 1 FROM unnest({col}) x WHERE x ILIKE %s)", val
+    if (_cols(table).get(col) or {}).get("udt") == "uuid":
+        # A uuid column cannot be compared with text. ilike matches its text form (a bare value is
+        # a prefix); = with a short id matches by prefix, the way fetch resolves short ids.
+        v = str(val)
+        if op == "ilike":
+            return f"{col}::text ILIKE %s", (v if "%" in v else v + "%")
+        if op == "=" and len(v) < 36 and _looks_id_like(v):
+            return f"{col}::text LIKE %s", v.lower() + "%"
     if op == "ilike":
         return f"{col} ILIKE %s", val
     return f"{col} {op} %s", val
@@ -867,10 +877,11 @@ def _precise_lookup(tables, filters, count, limit, offset, columns=None,
             params.append(list(exc))
     for f in filters or []:
         col, op, val = f.get("column"), (f.get("op") or "=").lower(), f.get("value")
+        op = _OP_ALIASES.get(op, op)
         if col not in cols:
             return f"(precise: unknown column {col} on {table})"
         if op not in ROWS_OPS:
-            return f"(precise: op {op} not allowed; use {', '.join(sorted(ROWS_OPS))})"
+            return f"(precise: op {op} not allowed; use {_OPS_TEXT})"
         clause, param = _filter_clause(table, col, op, val)
         clauses.append(clause)
         params.append(param)
@@ -1450,10 +1461,11 @@ def rows(table: str, where: list[dict] | None = None, limit: int = 50) -> str:
     clauses, params = [], []
     for cond in where or []:
         col, op, val = cond.get("column"), (cond.get("op") or "=").lower(), cond.get("value")
+        op = _OP_ALIASES.get(op, op)
         if col not in cols:
             return f"(unknown column {col} on {table})"
         if op not in ROWS_OPS:
-            return f"(op {op} not allowed)"
+            return f"(op {op} not allowed; use {_OPS_TEXT})"
         clause, param = _filter_clause(table, col, op, val)
         clauses.append(clause)
         params.append(param)
