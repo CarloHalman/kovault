@@ -56,6 +56,14 @@ Keep it in `~/.kovault/config.json` as `auth_token`; that is where the hooks rea
 there genuinely is no token, set `"auth_token": ""` — the hooks and the MCP registration then
 simply send no header, which matches a server running open.
 
+A server can also hold more tokens, each with a label and its own rights: `read` (search and
+fetch only), `write` (also write and janitor) and `sql` (also the sql tool). The server's owner sets
+them in `docker/.env` as `KOVAULT_TOKEN_LIST`, see `docker/.env.example`; the shared token in
+`docker/secrets/kovault_auth_token.txt` keeps full rights. A token from that list goes in
+`auth_token` like any other. A call it may not make is refused with a message that names the
+missing right, and with a `read` token the test write in step 7 is refused by design: check with a
+`lookup` instead and say that writing is not allowed for this token.
+
 ## 4. Embedding — and prove the dimension
 
 Only if the backend is on this machine (otherwise ask them to confirm the endpoint over there).

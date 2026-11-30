@@ -21,7 +21,8 @@ calls these tools and the server does the SQL, embedding, RRF, link parsing and 
 
 ```
 kovault_mcp/
-  config.py          env / secret -> DSN, MCP host/port
+  config.py          env / secret -> DSN, MCP host/port, tokens
+  tokens.py          bearer tokens with a label and rights (read, write, sql), the token list parser
   db.py              psycopg3 pool + query helpers + settings loader
   embedding_text.py  deterministic embed-text composition (pure)
   embedding.py       endpoint client (OpenAI-compatible /v1/embeddings)
@@ -50,6 +51,25 @@ python -m kovault_mcp.main            # serves http://0.0.0.0:8000/mcp
 `edited_by` / `actor` are never model-set. The plugin injects them via `X-Kovault-User` /
 `X-Kovault-Actor` HTTP headers (configured by `/kovault:setup`). Server falls back to
 `KOVAULT_DEFAULT_USER` / `KOVAULT_DEFAULT_ACTOR` env.
+
+## Tokens
+
+Every request needs `Authorization: Bearer <token>`. The token in `KOVAULT_AUTH_TOKEN` (or
+`KOVAULT_AUTH_TOKEN_FILE`, comma separated for rotation) has every right. `KOVAULT_TOKEN_LIST` (or
+`KOVAULT_TOKEN_LIST_FILE`) adds tokens with a label and rights, one `label rights token` entry per
+line or per `;`:
+
+| Right | Tools and routes |
+|-------|------------------|
+| `read` | `lookup`, `fetch`, `snippet`, `rows`, `export`, `GET /export`, `GET /page-meta` |
+| `write` | adds `write`, `janitor`, `POST /relocate-sources`, `POST /debug-log` |
+| `sql` | adds the `sql` tool |
+
+`all` is the three together. A token that may not use a tool does not see it in `tools/list`, and a
+call to it is refused with a message naming the missing right; a route answers 403. A token says
+nothing about who is calling: the name still comes from the `X-Kovault-User` header. Tokens do not
+expire: remove the entry and restart. The server logs each token's label and rights at start and
+the label in `debug_log`, never a token. A list it cannot read stops the server at start.
 
 ## Deploy-time check
 

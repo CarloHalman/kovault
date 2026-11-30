@@ -65,6 +65,10 @@ services:
       # /debug-log). Comma-separate several to rotate without downtime. An empty file runs the
       # server open — it starts, and says so in capitals at every boot.
       KOVAULT_AUTH_TOKEN_FILE: /run/secrets/kovault_auth_token
+      # More tokens, each with a label and its own rights (read, write, sql). Set it in .env, see
+      # .env.example. Empty adds none. The token file above keeps full rights, so nothing changes
+      # until a list is set.
+      KOVAULT_TOKEN_LIST: ${KOVAULT_TOKEN_LIST:-}
       KOVAULT_MCP_HOST: 0.0.0.0
       KOVAULT_MCP_PORT: "8000"
     extra_hosts:
