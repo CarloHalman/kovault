@@ -21,4 +21,5 @@ what we learned" moment.
    (e.g. set `status: done` on work that finished; `done` stamps `completed_at` automatically). Do
    NOT sweep every task in the vault; keep it to what this session actually touched.
 
-Keep it tight: only durable knowledge, not chit-chat. Report what you wrote (ids + a line each).
+Keep it tight: only durable knowledge, not chit-chat. Report what you wrote as one line per write, in the format `<action> - <title> <table>`
+(for example `updated - Release notes pages`). No preamble and no recap paragraph.
