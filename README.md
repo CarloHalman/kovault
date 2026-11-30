@@ -9,11 +9,12 @@ chunk you need.
 This repository holds both halves: the Claude Code plugin, and the server you host yourself.
 
 ```
-Claude Code with the kovault plugin       commands, hooks, vault rules
+Claude Code with the kovault plugin       local commands and hooks
         |
         |  HTTP (MCP), with a bearer token
         v
-kovault-mcp server                         the only part that holds database credentials
+kovault-mcp server                         tools, rules and server commands; the only part
+                                           that holds database credentials
         |                          |
         v                          v
 Postgres (ParadeDB)                embedding endpoint
