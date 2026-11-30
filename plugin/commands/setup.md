@@ -133,7 +133,7 @@ At the chosen path (create if missing):
 
 ```
 <vault_path>/
-  _inbox/            drop files here for /kovault:ingest
+  _inbox/            drop files here for /mcp__kovault__ingest -inbox
   sources/           every ingested original is moved/saved here (durable copy)
 ```
 

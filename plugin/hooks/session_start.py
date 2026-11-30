@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SessionStart hook.
 
-Injects the local config (username/nickname + update mode) into context, before the model does
+Injects the local config (username/nickname, update mode, Kovault folder) into context, before the model does
 any work. The working rules come from the server, so no CLAUDE.md is loaded from the vault
 folder. Stdlib only — runs in the user's environment (Windows/macOS/Linux).
 """
@@ -66,6 +66,8 @@ def main() -> None:
                 "one line per write, format <action> - <title> <table>. Nothing to save: skip.")
         vault_path = cfg.get("vault_path")
         if vault_path:
+            # the server's ingest prompt reads the local folder from this line
+            lines.append(f"Kovault folder: {vault_path}")
             retire_rules_files(vault_path)
     print(json.dumps({
         "hookSpecificOutput": {

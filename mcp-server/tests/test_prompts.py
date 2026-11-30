@@ -1,5 +1,5 @@
-"""The server prompts update, janitor and help replace the plugin commands of the same names
-(issue 64). They are listed and render on both protocol eras, and they need no local file or
+"""The server prompts update, ingest, janitor and help replace the plugin commands of the same
+names (issues 64 and 132). They are listed and render on both protocol eras, and they need no local file or
 plugin script."""
 import unittest
 
@@ -17,18 +17,19 @@ class TestPrompts(Base):
                 return await work(c)
         return self.run_app(body)
 
-    def test_the_three_prompts_are_listed_in_each_era(self):
+    def test_the_four_prompts_are_listed_in_each_era(self):
         for version, mode in ERAS.items():
             with self.subTest(version):
                 prompts = self.run_client(mode, lambda c: c.list_prompts())
-                self.assertEqual({p.name for p in prompts}, {"update", "janitor", "help"})
+                self.assertEqual({p.name for p in prompts}, {"update", "ingest", "janitor", "help"})
                 for p in prompts:
                     self.assertTrue(p.description, p.name)
 
     def test_each_prompt_renders_in_each_era(self):
         for version, mode in ERAS.items():
             for name, marker in (("update", "Harvest step"), ("janitor", "`janitor` tool"),
-                                 ("help", "list of Kovault commands")):
+                                 ("help", "list of Kovault commands"),
+                                 ("ingest", "Ingest content into Kovault")):
                 async def work(c, name=name):
                     got = await c.get_prompt(name)
                     return got.messages[0].content.text
@@ -49,7 +50,8 @@ class TestPrompts(Base):
                 self.assertIn("flags` list: -lint, -dedupe", flagged)
 
     def test_the_prompts_need_no_local_file_or_plugin_script(self):
-        text = "\n".join((rules.UPDATE_PROMPT, rules.JANITOR_PROMPT, rules.HELP_PROMPT))
+        text = "\n".join((rules.UPDATE_PROMPT, rules.JANITOR_PROMPT, rules.HELP_PROMPT,
+                          rules.INGEST_PROMPT))
         for word in ("$ARGUMENTS", "allowed-tools", "vault_path", ".py", "CLAUDE_PLUGIN_ROOT", "Read tool"):
             self.assertNotIn(word, text)
         self.assertNotRegex(text, "[–—]")

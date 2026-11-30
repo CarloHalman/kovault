@@ -3195,7 +3195,7 @@ mcp.add_middleware(_Rights())
 
 # =======================================================================================
 # rules and commands served by the server (issue 64): the rules no longer depend on a file in
-# the user's vault folder, and the update/janitor/help commands need no plugin script.
+# the user's vault folder, and the update/ingest/janitor/help commands need no plugin script.
 # Plain resource and prompt features only, so they work in every protocol era.
 # =======================================================================================
 @mcp.resource("kovault://rules", name="rules", mime_type="text/markdown",
@@ -3208,6 +3208,12 @@ def rules_resource() -> str:
 @mcp.prompt(name="update", description="Harvest this session's knowledge into Kovault now.")
 def update_prompt() -> str:
     return rules.UPDATE_PROMPT
+
+
+@mcp.prompt(name="ingest", description="Ingest pasted text, a webpage, a file, or the _inbox folder "
+                                       "(-inbox) into Kovault.")
+def ingest_prompt(source: str = "") -> str:
+    return rules.INGEST_PROMPT.format(source=source.strip() or "the text or attachment pasted in this session")
 
 
 @mcp.prompt(name="janitor", description="Kovault maintenance: diagnose (bare) or act with flags "

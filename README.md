@@ -63,12 +63,12 @@ Plugin commands:
 
 - `/kovault:setup`: first run. Points the plugin at the MCP endpoint and writes the local config.
 - `/kovault:settings`: change the local config (username, nickname, update mode, debug).
-- `/kovault:ingest`: add pasted text, a webpage, attached files, or everything in `_inbox`.
 - `/kovault:export`: download the vault to a folder as an OKF markdown bundle, without AI.
 
 Server commands (served by the Kovault server, so they work in any MCP client):
 
 - `/mcp__kovault__update`: save this session's new or changed knowledge to the vault now.
+- `/mcp__kovault__ingest`: add pasted text, a webpage, a file, or everything in `_inbox` (`-inbox`).
 - `/mcp__kovault__janitor`: maintenance. A bare run diagnoses; `-lint -dedupe -embed -relink -normalize-people` do work, given as separate words.
 - `/mcp__kovault__help`: the command list.
 

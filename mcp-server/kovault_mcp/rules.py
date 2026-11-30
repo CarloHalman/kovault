@@ -5,8 +5,8 @@ without a word, so a test keeps CORE under CORE_MAX. RULES is the full rules doc
 resource kovault://rules. Rules that belong to one tool also sit in that tool's description
 (see server.py).
 
-The server prompts update, janitor and help live here too: they replace the plugin commands of the
-same names and need no local file or plugin script.
+The server prompts update, ingest, janitor and help live here too: they replace the plugin commands
+of the same names and need no plugin script.
 """
 
 CORE_MAX = 3800
@@ -44,7 +44,7 @@ ANSWER
 - Name entities by title, never by bare id, unless the user asks for the id.
 - Use the nickname from the local config when a name is needed. Never open a reply with it.
 
-The full rules, field limits and the vault folder layout are in the resource kovault://rules. The prompts update, janitor and help are the server commands.
+The full rules, field limits and the vault folder layout are in the resource kovault://rules. The prompts update, ingest, janitor and help are the server commands.
 """
 
 RULES = """\
@@ -85,7 +85,7 @@ This Kovault is a knowledge vault. Ingested knowledge lives in PostgreSQL, not i
 
 ## Output efficiency (spend few tokens)
 - Do the Kovault ops, then answer. Do not narrate each `lookup`, `fetch` or write as you go.
-- No long recap after `/kovault:ingest`, `/mcp__kovault__update` or `/mcp__kovault__janitor`: one line saying what changed plus the id.
+- No long recap after `/mcp__kovault__ingest`, `/mcp__kovault__update` or `/mcp__kovault__janitor`: one line saying what changed plus the id.
 - Never restate a fetched page or chunk in more words than it holds. Quote the needed line or cite its id; do not re-describe what the user can already read.
 - Lead with the answer, skip preamble.
 - **Name entities by title, never by bare id.** When you mention a page, task, decision, source or group in chat, refer to it by its title (e.g. "finished the *making-things-better* task"), not its UUID. Ids are for tool calls and links, not for talking to the user. Never print a bare UUID in chat unless the user explicitly asks for the id.
@@ -111,7 +111,7 @@ This Kovault is a knowledge vault. Ingested knowledge lives in PostgreSQL, not i
 
 ## The Kovault folder (the plugin's local folder)
 Lives at `vault_path` from `/kovault:setup` (any absolute path: Documents, a project dir, a vault root). Layout:
-- `_inbox/`: drop files here for `/kovault:ingest`.
+- `_inbox/`: drop files here for `/mcp__kovault__ingest -inbox`.
 - `sources/`: durable home for **every ingested original**. `_inbox/` files and in session content (pasted text, an attachment, a fetched page) are moved or saved here on ingest, and the source `reference` points at the saved file. Files you were merely pointed at on disk keep their own path.
 - `CLAUDE.md` and `AGENTS.md`: an older copy of these rules, loaded at SessionStart by older plugins. The server rules win over it.
 """
@@ -144,18 +144,40 @@ Run Kovault maintenance with the Kovault `janitor` tool. Pass these flags as the
 There is no delete flag: nothing is ever hard-deleted, trash is the terminal state. After the run, summarise the returned report and counts for the user.
 """
 
+INGEST_PROMPT = """\
+Ingest content into Kovault. You read and structure the content; the server embeds it, links it and attributes it to its source. What to ingest: {source}
+
+1. **Get the content.** A file path: read the file. A URL: fetch the page. `-inbox`: every file in the `_inbox/` folder of the local Kovault folder. Nothing given: the text or attachment the user pasted in this session.
+2. **Structure it into a page.**
+   - Split at headings H1 to H3; deeper headings stay inside the body of their chunk.
+   - Text before the first heading becomes the index 0 chunk titled "(intro)".
+   - Write a short page `description` and, per chunk, a one line `blurb` and the body.
+   - Each chunk's `path` is `page title > H1 > H2 > H3` (drop the H1 when it equals the page title). One idea per chunk, so embeddings stay clean.
+   - Chunk titles at most 64 characters. A longer heading gets a short title and keeps the full heading in the body. Other field limits: the resource kovault://rules.
+3. **Write the source row first** with `write` (a `type: source` block): `sourcetype`, `reference` (path or URL), the `sha256` of the original and a short `description`. Dedupe first: look for a source with the same `sha256` (`lookup` in precise mode on `sources`). If one exists, do not ingest again: `fetch` it and `write` its `id` with today's date added to the `description` (its created date keeps the first one).
+4. **Write the page, then the chunks.** First one `write` block for the page (its `type:` is a free page type such as `note`), with `title` and `description` and no `id:`; the reply carries the new page id. Then one `write` call with a `type: header` block per chunk: `page_id`, `index`, `level`, `title`, `blurb`, `sources: [<the source id>]`, and the body after the closing `---`.
+5. **Keep the original in the local Kovault folder.** The session context names it on a line `Kovault folder: <path>`. Its `sources/` folder is the durable home of every ingested original:
+   - Pasted text, an attachment or a fetched page: save it into `sources/` (a filename from the title, keep the extension).
+   - Files from `_inbox/`: move them into `sources/` after the ingest.
+   - Set the source `reference` to the saved path in `sources/`.
+   - A file you were only pointed at on disk stays where it is; its `reference` is that path.
+   No Kovault folder named, or no local disk: skip this step and keep the URL or the original path as the `reference`.
+
+Report in one line per write, in the format `<action> - <title> <table>`: the page with its chunk count, the source, and where the original was saved. Name any link the server reported as dangling.
+"""
+
 HELP_PROMPT = """\
 Show the user this list of Kovault commands. Kovault is a knowledge vault backed by Postgres, reached through the Kovault MCP server.
 
 From the server (always available):
 - /mcp__kovault__help: this list.
 - /mcp__kovault__update: harvest. Review this session and write new or changed knowledge to Kovault now.
+- /mcp__kovault__ingest: add pasted text, a webpage, a file, or everything in `_inbox` (give `-inbox`) to Kovault.
 - /mcp__kovault__janitor: maintenance. A bare run diagnoses only. The flags -lint, -dedupe, -embed, -relink and -normalize-people do work; give them as separate words after the command.
 
-From the Kovault plugin (it needs the local disk, the shell or web fetch):
+From the Kovault plugin (it needs the local disk or the shell):
 - /kovault:setup: first run. Point the plugin at the MCP endpoint and set your local config (username, nickname, update mode, Kovault folder).
 - /kovault:settings: change your local config any time (username, nickname, update mode).
-- /kovault:ingest: add pasted text, a webpage, attached files, or anything in `_inbox` to Kovault.
 - /kovault:export: download Kovault to a folder as an OKF markdown bundle (no AI, no context bloat).
 
 Also remind them how knowledge is reached: you never write SQL. You use the Kovault MCP tools `lookup` (hybrid search), `fetch`, `snippet`, `write` (create, update and trash every entity) and `rows` (backup only). Always `lookup` before answering and `fetch` before editing. The full rules are the resource kovault://rules.
