@@ -41,7 +41,8 @@ history follows below, plugin first.
   rules heading is renamed; one the user wrote is left alone.
 - `write` warns about likely mistakes and hints at the key you probably meant.
 - `fetch` shows chunk ids next to headings.
-- Several tokens, each with its own read, write and sql rights.
+- Several tokens, each with read, write or sql rights. The rights are tiers: write includes read,
+  and sql includes write and read.
 - The plugin `sql` gate on debug mode is gone. The server checks sql rights per token.
 - The plugin no longer refuses a repeat fetch of an unchanged page. Claude Code tells the server
   nothing about which session a call comes from, so the check could not move to the server, and
@@ -77,7 +78,7 @@ Issues closed in this release:
   slips, #149 settings, hooks and token texts agree.
 - Docker: #90 and #62 choose the embedding model and width at install.
 - Found testing on real data: #155 a model that is not pulled yet no longer gives rows up as too
-  slow, #158 the server reports the Kovault version, #159 the database gets 1 GB of shared memory so
+  slow, #156 token rights are tiers, so an sql token can change the embedding setting, #158 the server reports the Kovault version, #159 the database gets 1 GB of shared memory so
   a restore builds every vector index.
 - Licence: #150 a NOTICE file names the copyright holder, #151 the plugin folder carries LICENSE and
   NOTICE, #152 plugin.json declares the licence, #153 the server package names its author, #154
