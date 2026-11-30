@@ -12,13 +12,14 @@ Kovault does not require *this* service. `kovault-mcp` calls whatever URL sits i
 **The model must emit at least as many dimensions as the vector width.** A new install builds its
 vector columns at the width set in `docker/.env` (`KOVAULT_EMBED_DIMS`, default 1024 for
 `qwen3-embedding:0.6b`). The client MRL-truncates **down** only. A model narrower than the columns
-gives you a vault that accepts writes and never becomes searchable, with no error anywhere, because
-the embed worker treats a bad endpoint as a temporary blip and retries forever. A bigger model buys
-discrimination on paraphrase heavy queries, not speed.
+gives you a vault that accepts writes and never becomes searchable: the embed worker gives up on
+each row and writes the failure to `janitor_reports`. A bare `/mcp__kovault__janitor` run catches it
+earlier: it asks the endpoint for one vector and reports its width against the columns. A bigger
+model buys discrimination on paraphrase heavy queries, not speed.
 
 ## Option A — an endpoint you already run
 
-Any `/v1/embeddings` server. Put its URL in the `embedding` setting (below). Must be reachable
+Any `/v1/embeddings` server. Put its URL in the `embedding` setting (see Point Kovault at it). Must be reachable
 *from inside the kovault-mcp container*: a service on `kovault-net` by name,
 `http://host.docker.internal:11434` for something on this host, or a normal URL for another box.
 
@@ -43,19 +44,26 @@ CPU-only host? Delete the `deploy.resources` block in `docker-compose.yml`.
 ## Point Kovault at it
 
 Set `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in `../docker/.env` **before first boot**: they
-fill the `embedding` row and the vector width. Afterwards:
-`UPDATE settings SET value = '…' WHERE key = 'embedding';` then `/mcp__kovault__janitor -embed`.
+fill the `embedding` setting and the vector width. The seeded setting:
 
-```sql
-('embedding', '{"model": "qwen3-embedding:0.6b", "endpoint": "http://embedding:11434", "dims": 1024}')
+```json
+{"model": "qwen3-embedding:0.6b", "endpoint": "http://embedding:11434", "dims": 1024, "timeout": 300}
 ```
 
 `endpoint` is the base URL; the server appends `/v1/embeddings`. `dims` is the width the client
 truncates to, and it must match the `halfvec(N)` in the schema. Default
 `http://embedding:11434` reaches this service over `kovault-net`, no host port involved.
+`timeout` is the seconds one embed request may take.
+
+Afterwards, change it with the `janitor` tool's `embedding` argument, for example
+`embedding: {"endpoint": "http://192.0.2.5:11434"}`. The server asks the new endpoint for one vector,
+checks its width against the columns, and stores the setting only when it works. It needs a token
+with the `sql` right.
 
 ## Changing the model later
 
-Re-point the `embedding` setting, keep `dims` equal to the `halfvec(N)`, then run
-`/mcp__kovault__janitor -embed` to re-embed everything. A model emitting fewer dims than the columns
-cannot be used without a schema change and a full re-ingest.
+Not offered yet. Vectors of two models cannot be compared, so a new model needs every row embedded
+again, and `-embed` only redoes rows that changed or never got a vector. The janitor therefore
+refuses a model change once rows are embedded; a new endpoint serving the same model is fine. A
+model emitting fewer dims than the columns cannot be used without a schema change and a full
+re-ingest.
