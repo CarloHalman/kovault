@@ -70,6 +70,39 @@ _RENAME_HINTS["group"].update({"group_type": "grouptype", "kind": "grouptype"})
 _RENAME_HINTS["source"].update({"source_type": "sourcetype", "kind": "sourcetype"})
 
 
+# Wrong names agents actually type (issue 76) -> the keys they may have meant, first one that is
+# a writable key of the kind wins. Hints only: none of these names is accepted.
+_COMMON_MISTAKES = {
+    "summary": ["description"], "desc": ["description"], "details": ["description"],
+    "notes": ["description"], "text": ["description"], "content": ["description"],
+    "title": ["name"], "label": ["title", "name"],
+    "decided_by": ["by"], "decider": ["by"], "author": ["by", "contributors"],
+    "decided_at": ["at"], "decided": ["at"], "date": ["at"], "timestamp": ["at"],
+    "owner": ["responsible", "participants"], "assignee": ["responsible"],
+    "assigned_to": ["responsible"], "people": ["participants"],
+    "due": ["deadline"], "due_date": ["deadline"], "state": ["status", "lifecycle"],
+    "freshness": ["lifecycle"], "archived": ["lifecycle"], "stale": ["lifecycle"],
+    "deleted": ["trashed"], "trashed_at": ["trashed"], "is_trashed": ["trashed"],
+    "created_at": ["created"], "updated_at": ["updated"], "completed_at": ["completed"],
+    "order": ["index"], "position": ["index"], "idx": ["index"],
+    "page": ["page_id"], "parent": ["page_id"], "depth": ["level"],
+    "url": ["reference"], "link": ["reference"], "uri": ["reference"], "hash": ["sha256"],
+    "group": ["members"], "groups": ["members"], "dependencies": ["blockers"],
+    "depends_on": ["blockers"], "blocked_by": ["blockers"],
+}
+
+
+def _hint_for(kind: str, key: str) -> str | None:
+    """The key the model most likely meant by an unknown `key`, or None."""
+    hint = _RENAME_HINTS.get(kind, {}).get(key)
+    if hint:
+        return hint
+    valid = set(FIELD_MAP[kind]) | _META_KEYS
+    if kind in _JUNCTION_KEYS:
+        valid.add(_JUNCTION_KEYS[kind])
+    return next((c for c in _COMMON_MISTAKES.get(key, []) if c in valid), None)
+
+
 def template_key(kind: str, col: str) -> str:
     """DB column -> the frontmatter key the model actually typed ('description', not 'summary'), so
     a write-boundary error names what is in front of them. Unmapped columns pass through."""
@@ -84,7 +117,6 @@ def _detect_anomalies(kind: str, raw: dict) -> list[str]:
     if kind in _JUNCTION_KEYS:                 # blockers/members/sources (+ _add/_remove, D1): reconciled, not dropped
         jkey = _JUNCTION_KEYS[kind]
         recognized |= {jkey, f"{jkey}_add", f"{jkey}_remove"}
-    hints = _RENAME_HINTS.get(kind, {})
     warns: list[str] = []
     for key, val in raw.items():
         if key in recognized:
@@ -93,7 +125,8 @@ def _detect_anomalies(kind: str, raw: dict) -> list[str]:
             if (val or "").strip():
                 warns.append(f"'{key}' is set via {_OTHER_TOOL[key]}, not write — value dropped")
             continue
-        hint = f" — did you mean '{hints[key]}'?" if key in hints else ""
+        meant = _hint_for(kind, key)
+        hint = f" — did you mean '{meant}'?" if meant else ""
         warns.append(f"unknown key '{key}' for {kind}{hint} — value dropped")
     return warns
 
