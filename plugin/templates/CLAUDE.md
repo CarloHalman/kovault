@@ -49,7 +49,8 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
 - `id:` present → UPDATE that row (only the fields you include change; omit a field to leave it, set
   it empty to clear). `id:` absent → INSERT. An `id:` that matches no live row is an error, not a new row.
 - A chunk is `type: header` with `page_id`, `index`, `title`, `blurb`, then the body AFTER the closing
-  `---`. Chunk ids come from `fetch(outline=true)` — a whole-page fetch doesn't show them.
+  `---`. A chunk cannot point at a page made in the same write call: write the page first, then
+  its chunks with the real page id. Chunk ids come from `fetch(outline=true)` — a whole-page fetch doesn't show them.
 - **Junction rosters** reconcile from the block — present = set to that list, empty = clear all,
   absent = leave: a task's `blockers:`, a group's `members:` (entity ids), a header's `sources:`
   (source ids). Each also takes a delta instead: `blockers_add:`/`blockers_remove:`,

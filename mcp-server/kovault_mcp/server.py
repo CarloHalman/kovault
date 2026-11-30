@@ -2111,6 +2111,8 @@ def write(blocks: list[str]) -> str:
     - `type:` marks the kind — task / decision / source / group / header; anything else is a PAGE
       (whose `type:` is its free OKF page type, e.g. note/report). A chunk is `type: header` with
       `page_id`, `index`, `title`, `blurb` in the frontmatter, then the body AFTER the closing `---`.
+      A chunk cannot point at a page made in the same write call: write the page first, then its
+      chunks in a second call with the real page id.
     - `id:` present and live → UPDATE that row: only the fields you include change; an omitted field
       is left unchanged, an explicitly empty field is cleared. `id:` (and every roster id below) may
       be a short unique prefix, not just the full uuid. `id:` absent → INSERT. An `id:` that matches
