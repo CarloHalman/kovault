@@ -15,10 +15,12 @@ import logging
 import os
 import re
 import secrets as _secrets
+import time
 from contextlib import contextmanager
 
 import httpx
 from fastmcp import FastMCP
+from fastmcp.server.middleware import Middleware as ToolMiddleware
 from psycopg.types.json import Json
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware import Middleware
@@ -3014,3 +3016,44 @@ async def debug_log_ingest(request: Request):
         return rid
 
     return JSONResponse({"ok": True, "id": await run_in_threadpool(_do)})
+
+
+class _FailedCallLog(ToolMiddleware):
+    """Record a tool call that raised. The plugin's PostToolUse hook never runs for a call that
+    ends in an error, such as a short id that cannot be cast to a uuid or an argument the framework
+    refuses, so those calls would be missing from debug_log. Written only when the server's `debug`
+    setting is on, like the sql tool. The original error always goes on to the client."""
+
+    async def on_call_tool(self, context, call_next):
+        started = time.monotonic()
+        try:
+            return await call_next(context)
+        except Exception as e:                   # noqa: BLE001 — logged, then raised again unchanged
+            try:
+                await run_in_threadpool(self._record, context, e, started)
+            except Exception:                    # noqa: BLE001 — a logging failure must not hide the error
+                log.warning("debug_log: could not record a failed %s call", context.message.name)
+            raise
+
+    @staticmethod
+    def _record(context, exc: Exception, started: float) -> None:
+        if db().settings().get("debug") is not True:
+            return
+        text = f"{type(exc).__name__}: {exc}"
+        try:
+            session = context.fastmcp_context.session_id
+        except Exception:                        # noqa: BLE001 — no session outside a client request
+            session = None
+        with db().connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO debug_log (session_id, edited_by, tool, tool_input, "
+                    "result_summary, result, result_tokens, duration_ms) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (session, _identity()[0], context.message.name,
+                     Json(context.message.arguments), "error: " + type(exc).__name__,
+                     text[:50000], len(text) // 4, int((time.monotonic() - started) * 1000)))
+            conn.commit()
+
+
+mcp.add_middleware(_FailedCallLog())
