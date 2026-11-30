@@ -1596,6 +1596,49 @@ def rows(table: str, where: list[dict] | None = None, limit: int = 50) -> str:
 _SQL_BLOCK = re.compile(r"\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|copy)\b", re.I)
 
 
+def _sql_code_only(q: str) -> str:
+    """The query with single-quoted strings, double-quoted identifiers and comments blanked out, so
+    the write-word check only sees SQL code. In an E'...' string a backslash escapes the next
+    character; elsewhere only a doubled quote does. Dollar-quoted text is left in place, so a
+    query that uses it is still checked in full."""
+    out, i, n = [], 0, len(q)
+    while i < n:
+        c = q[i]
+        if c in "'\"":
+            esc = (c == "'" and i > 0 and q[i - 1] in "eE"
+                   and not (i > 1 and (q[i - 2].isalnum() or q[i - 2] == "_")))
+            i += 1
+            while i < n:
+                if esc and q[i] == "\\":
+                    i += 2
+                elif q[i] == c:
+                    if i + 1 < n and q[i + 1] == c:
+                        i += 2
+                    else:
+                        break
+                else:
+                    i += 1
+            i += 1
+            out.append(" ")
+        elif q.startswith("--", i):
+            while i < n and q[i] != "\n":
+                i += 1
+        elif q.startswith("/*", i):
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if q.startswith("/*", i):
+                    depth, i = depth + 1, i + 2
+                elif q.startswith("*/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+            out.append(" ")
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
 @mcp.tool
 def sql(query: str) -> str:
     """Debug only: run a raw READ-ONLY SQL query (SELECT / WITH) against the Kovault DB, to experiment
@@ -1617,7 +1660,7 @@ def sql(query: str) -> str:
     low = q.lower()
     if not (low.startswith("select") or low.startswith("with")):
         return "(only SELECT / WITH queries allowed)"
-    if _SQL_BLOCK.search(low):
+    if _SQL_BLOCK.search(_sql_code_only(low)):
         return "(read-only: write/DDL keywords are not allowed)"
     log.info("sql tool: %s", q)
     try:
