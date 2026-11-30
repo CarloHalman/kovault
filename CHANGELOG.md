@@ -12,13 +12,17 @@ history follows below, plugin first.
 
 - Rebuild both images: `docker compose up --build -d` in `docker/`. The server now runs on FastMCP 4
   (mcp 2.x) and the database Dockerfile changed.
-- An existing database needs no migration and no change to `docker/.env`.
+- An existing database needs no change to `docker/.env`. Run the one new migration, which adds a
+  column to `debug_log`, then restart `kovault-mcp`:
+  `docker compose exec -T kovault-db psql -U kovault -d kovault < migrate_1.7.0.sql` in `docker/`.
+  Without it everything works, but with debug on each tool call stays two `debug_log` rows.
 - Optional: set `KOVAULT_TOKEN_LIST` in `docker/.env` to add tokens with their own rights. Each entry
   is `label rights token`, entries separated by `;`.
 - Fresh installs only: `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` choose the embedding model and
   vector width (defaults `qwen3-embedding:0.6b` and 1024).
-- With the server debug setting on, each tool call now writes one `debug_log` row from the server and
-  one from the plugin hook.
+- With the server debug setting on, the server writes one `debug_log` row per tool call. With the
+  plugin's local debug on too, the plugin adds the user message and the assistant text to that row.
+  A plugin older than 1.7.0 still writes a row of its own.
 - Update the plugin and the server together. A 1.7.0 plugin against a 1.6.x server gets no rules.
 
 ### What you notice
@@ -38,6 +42,9 @@ history follows below, plugin first.
 - `fetch` shows chunk ids next to headings.
 - Several tokens, each with its own read, write and sql rights.
 - The plugin `sql` gate on debug mode is gone. The server checks sql rights per token.
+- The plugin no longer refuses a repeat fetch of an unchanged page. Claude Code tells the server
+  nothing about which session a call comes from, so the check could not move to the server, and
+  the PreToolUse hook is gone.
 
 ### Fixed
 
@@ -62,6 +69,7 @@ Issues closed in this release:
   YAML block scalars, #85 allow a `---` line inside a code fence, #86 keep a chunk body when an
   update omits it.
 - Server commands: #132 ingest served by the server, #133 janitor checks and sets the embedding.
+- Hooks: #130 fetch dedup removed, #131 the plugin's debug text joins the server's row.
 - Docker: #90 and #62 choose the embedding model and width at install.
 - Plugin: #95 no false warning at SessionStart, since the port probe is gone, #115 update reports one line per write, #33 the
   name rule no longer opens every reply, #68 a task may be in several groups, #36 field names per row
