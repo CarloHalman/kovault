@@ -93,6 +93,26 @@ class TestBothProtocolEras(Base):
                 self.assertNotIn("User2", self.run_app(body))
 
 
+class TestToolAnnotations(Base):
+    READ_ONLY = {"lookup", "fetch", "snippet", "rows", "sql", "export"}
+    DESTRUCTIVE = {"write", "janitor"}
+
+    def test_the_hints_are_listed_in_each_era(self):
+        headers = {"Authorization": f"Bearer {TOKEN}"}
+        for version, mode in ERAS.items():
+            async def body(factory):
+                async with self.client(factory, mode, headers) as c:
+                    return {t.name: t.annotations for t in await c.list_tools()}
+            with self.subTest(version):
+                listed = self.run_app(body)
+                for name in self.READ_ONLY:
+                    self.assertTrue(listed[name].read_only_hint, name)
+                    self.assertFalse(listed[name].destructive_hint, name)
+                for name in self.DESTRUCTIVE:
+                    self.assertTrue(listed[name].destructive_hint, name)
+                    self.assertFalse(listed[name].read_only_hint, name)
+
+
 class TestGateInFrontOfEverything(Base):
     def test_a_client_without_a_token_cannot_connect_in_either_era(self):
         for version, mode in ERAS.items():

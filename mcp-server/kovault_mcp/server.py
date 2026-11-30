@@ -997,7 +997,7 @@ def _precise_lookup(tables, filters, count, limit, offset, columns=None,
     return "\n".join(out)
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def lookup(
     tables: list[str] | None = None,
     query: str | None = None,
@@ -1315,7 +1315,7 @@ def _kind_of_id(rid: str) -> tuple[str | None, str | None]:
     return kinds[0], None
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def fetch(
     pages: list[str] | None = None,
     headers: list[str] | None = None,
@@ -1533,7 +1533,7 @@ def _group_members(gid: str) -> list[tuple[str, str, str]]:
     return [(r["kind"], _short_id(r["id"]), r["label"] or "") for r in rows]   # short id (C1); fetch-only, not export
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def snippet(requests: list[dict]) -> str:
     """Pull id/title/summary(or blurb) for ids or titles — to expand Related: links
     or header/source/task references without a full fetch. requests: [{table, ids?, titles?}] —
@@ -1581,7 +1581,7 @@ def snippet(requests: list[dict]) -> str:
     return "\n".join(out).rstrip() if out else "(no snippet matches)"
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def rows(table: str, where: list[dict] | None = None, limit: int = 50) -> str:
     """Backup path: raw read of ANY table (incl. edits / janitor_reports). where: a LIST of
     {column, op, value} filters (op whitelist = != > < >= <= ilike in), hard limit cap. Never
@@ -1668,7 +1668,7 @@ def _sql_code_only(q: str) -> str:
     return "".join(out)
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def sql(query: str) -> str:
     """Debug only: run a raw READ-ONLY SQL query (SELECT / WITH) against the Kovault DB, to experiment
     with retrieval the fixed tools don't express — so we can compare your queries to them. Off
@@ -2397,7 +2397,7 @@ def _infer_kind(rid: str) -> str | None:
     return kinds.pop() if len(kinds) == 1 else None
 
 
-@mcp.tool
+@mcp.tool(annotations={"destructiveHint": True})
 def write(blocks: list[str]) -> str:
     """Create or update entities from template blocks — the single write path.
 
@@ -2501,7 +2501,7 @@ def write(blocks: list[str]) -> str:
 _JANITOR_FLAGS = {"lint", "dedupe", "embed", "relink", "normalize-people"}
 
 
-@mcp.tool
+@mcp.tool(annotations={"destructiveHint": True})
 def janitor(flags: list[str] | None = None) -> str:
     """Kovault maintenance. Bare (no flags) = diagnose only: run checks, write a janitor_reports
     row, change nothing. Flags opt into work: -lint (renumber header indexes + prune redundant
@@ -2900,7 +2900,7 @@ def _export_scope(tables: list[str] | None, ids: list[str] | None) -> tuple[list
     return sel, id_list
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 def export(tables: list[str] | None = None, ids: list[str] | None = None,
            wikilinks: bool = False, group: str | None = None, linked_to: str | None = None) -> str:
     """Prepare a no-AI OKF markdown export (pages/tasks/decisions/sources/groups; default all).
