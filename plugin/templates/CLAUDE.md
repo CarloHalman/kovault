@@ -12,6 +12,9 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
   matching, and a strong BM25 hit on one surface form can crowd out a cross-lingual vector hit
   for the same thing — not fixed in 1.5.0. Retry with another surface form (`Foo-Viewer` /
   `foo viewer` / `foo app viewer`) and in the other language before you conclude it's missing.
+- **A `note:` line in a `lookup` result** means the embedder did not answer within the limit
+  (12 seconds), so the ranking used keywords, trigrams and links only, with no ranking by
+  meaning. Treat it as weaker and retry later for the full ranking.
 - **Tools only, never SQL:** `lookup`, `fetch`, `snippet` (read); `write` (create / update / trash
   every entity — incl. group members, task blockers, header sources and group lifecycle — see
   **Writing** below). `rows` is the **backup path only**, logged. To list groups,
