@@ -65,7 +65,7 @@ them in `docker/.env` as `KOVAULT_TOKEN_LIST`, see `docker/.env.example`; the sh
 missing right, and with a `read` token the test write in step 7 is refused by design: check with a
 `lookup` instead and say that writing is not allowed for this token.
 
-## 4. Embedding — and prove the dimension
+## 4. Embedding
 
 Only if the backend is on this machine (otherwise ask them to confirm the endpoint over there).
 
@@ -73,59 +73,23 @@ First ask which embedding model and vector width they want. Offer the default, `
 at 1024, which runs on a CPU. Tell them plainly that a bigger model buys discrimination on
 paraphrase heavy queries rather than speed, and that changing the model later means a full re-embed.
 Write the answers as `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in `docker/.env` before the
-database is first created: the vector columns are built at that width.
+database is first created: the vector columns are built at that width, and the server's `embedding`
+setting starts with that model and width and the endpoint `http://embedding:11434`.
 
 Then ask whether they already run an embedding endpoint or want the bundled one:
 
-- **Own endpoint** — take its URL. It must be reachable *from inside the kovault-mcp container*.
-- **Bundled** — `cd embedding && docker compose up -d` and
+- **Own endpoint**: take its URL. It must be reachable *from inside the kovault-mcp container*.
+  Step 7 stores it in the server's `embedding` setting.
+- **Bundled**: `cd embedding && docker compose up -d` and
   `docker compose exec embedding ollama pull <model>`. Its endpoint is
-  `http://embedding:11434` over the shared `kovault-net`; it publishes no host port on purpose.
+  `http://embedding:11434` over the shared `kovault-net`, which is the default; it publishes no host
+  port on purpose.
 
-**Then probe the width — do not guess it from the model name.** A fine-tune or a quantised
-variant can carry the same name and a different width. Ask the endpoint to embed one short string
-and count what comes back. From the host, against the bundled service:
+Do not guess the width from the model name: a fine-tune or a quantised variant can carry the same
+name and a different width. Step 7 has the server ask the endpoint for one vector and count it.
 
-```bash
-docker compose -p kovault exec kovault-mcp python3 -c "
-import json,urllib.request
-req = urllib.request.Request('http://embedding:11434/v1/embeddings',
-    data=json.dumps({'model':'<model>','input':'kovault dimension probe'}).encode(),
-    headers={'Content-Type':'application/json'})
-print(len(json.load(urllib.request.urlopen(req, timeout=120))['data'][0]['embedding']))"
-```
-
-(Substitute their model and endpoint. Run it from inside `kovault-mcp` — that is the container
-that has to reach it, and reachability is half of what you are testing. First call may take a
-minute while the model loads.)
-
-Read the number:
-
-- **At least the chosen width** → good. Set the `embedding` setting with `"dims": <width>`; the
-  client MRL-truncates the extra and normalises. Nothing else to decide.
-- **Fewer than the chosen width** → **refuse it and say why.** The vector columns are
-  `halfvec(<width>)` in five places plus the hnsw indexes, fixed when the schema was created, and
-  the client only truncates **down** — it cannot pad a short vector. A narrower model gives them a
-  vault that accepts every write and never becomes searchable, with no error anywhere. If the
-  database is not yet created, offer to set `KOVAULT_EMBED_DIMS` to the probed width instead. On an
-  existing database, changing the width means a migration and a full re-embed; do not offer that
-  here.
-- **Probe would not run at all** (no route to the endpoint, not an OpenAI-compatible shape, a
-  timeout) → say which, since that is itself the finding: the endpoint is not reachable from the
-  container and embedding will not work as configured. If they are confident of the width, take
-  their word for it and carry on to the verification in step 7, which will catch it if they are
-  wrong.
-
-A slow processor embedder may need a higher `embedding.timeout` (seconds, default 300, a server
-setting in the same `settings` table), since the worker sends one row per request and a long chunk
-can take minutes.
-
-Write the endpoint/model into the setting:
-
-```sql
-UPDATE settings SET value = '{"model":"<model>","endpoint":"<url>","dims":<width>}'::jsonb
-WHERE key = 'embedding';
-```
+A slow processor embedder may need a higher `embedding.timeout` (seconds, default 300), since the
+worker sends one row per request and a long chunk can take minutes. Step 7 can set it too.
 
 ## 5. Scaffold the Kovault folder
 
@@ -172,7 +136,7 @@ into a session that was already running, so this session has no way to see the n
 it re-reads its config. If Kovault now shows as connected but exposes no tools, restart the
 session (or start a new one) — step 7 below will then work on the first try.
 
-## 7. Verify — write a row and watch it become searchable
+## 7. Verify: check the embedder, then write a row and watch it become searchable
 
 **Do this every time. It is the only step that can tell a working embedder from a broken one.** A
 misconfigured endpoint looks exactly like a healthy one: writes keep succeeding while search
@@ -182,26 +146,42 @@ waits, the row gets one retry of up to 600 seconds, and if that fails the worker
 row until it is edited or the server restarts. Each failure is written to `janitor_reports`, and a
 bare `/mcp__kovault__janitor` run lists the rows given up on.
 
-1. `write` a task titled `kovault setup probe <random 6 chars>`.
-2. Wait ~10 seconds (writes are fire-and-forget; the embed worker polls every 3s). The probe row
-   is short, so it is normally fast, but a slow processor embedder can take longer.
-3. `rows` on `tasks` filtered to that title, and check **`embedded_at` is not null**. If it is
+1. Call the `janitor` tool with no flags and read its `Embedding check` lines. The server embeds one
+   short string with its `embedding` setting and reports whether the endpoint answered, how many
+   numbers the model sends, and how wide the vector columns are. The first call may take a minute
+   while the model loads.
+   - **No FAILED line**: go on to step 2.
+   - **Unreachable, no answer, or the wrong endpoint**: call `janitor` with
+     `embedding: {"endpoint": "<url>"}` (add `"timeout": <seconds>` for a slow processor
+     embedder). The server checks the new setting the same way and stores it only when it works.
+     Changing the setting needs a token with the `sql` right; with any other token the server
+     refuses and the server's owner has to make the change.
+   - **The model sends fewer numbers than the columns hold**: **refuse it and say why.** The client
+     only truncates down and cannot pad a short vector, so a narrower model gives a vault that
+     accepts every write and never becomes searchable. If the database is not yet created, offer
+     to set `KOVAULT_EMBED_DIMS` to the model's width instead. On an existing database, changing the
+     width means a migration and a full re-embed; do not offer that here. The server also refuses a
+     model change once rows are embedded, for the same reason.
+2. `write` a task titled `kovault setup probe <random 6 chars>`.
+3. Wait about 10 seconds (writes are fire and forget; the embed worker polls every 3 seconds). The
+   probe row is short, so it is normally fast, but a slow processor embedder can take longer.
+4. `rows` on `tasks` filtered to that title, and check **`embedded_at` is not null**. If it is
    still null, keep polling for up to about 5 minutes before you conclude anything. That is the
-   embedder having actually answered — a keyword hit alone would prove nothing, since BM25 finds
+   embedder having actually answered: a keyword hit alone would prove nothing, since BM25 finds
    it with no embedding at all.
-4. `lookup` with `tables: ["tasks"]` and that random token, and confirm it comes back.
-5. `write` it again with `trashed: true` to clean up.
+5. `lookup` with `tables: ["tasks"]` and that random token, and confirm it comes back.
+6. `write` it again with `trashed: true` to clean up.
 
 Then report:
 
-- **Worked** — say the vault is connected and embedding, name the endpoint and model, say what the
-  exposure ended up as, and remind them `/kovault:settings` changes any of it.
-- **Row written but `embedded_at` stayed null after that wait** — say plainly: *the vault is storing but not
-  embedding, so nothing written from now on will be findable by meaning.* Check, in order: the
-  embedding endpoint resolves from inside `kovault-mcp`, the model is pulled, the `embedding`
-  setting matches what the probe used, and `docker compose -p kovault logs kovault-mcp` for embed
-  worker warnings, then a bare `/mcp__kovault__janitor` run: its report lists the rows the worker gave up
-  on. Do not report success.
-- **Nothing written at all** — endpoint, token, or the server being down. `curl -s -o /dev/null
-  -w '%{http_code}' <endpoint>` — `401` means the token is wrong, anything else means it is not
+- **Worked**: say the vault is connected and embedding, name the endpoint and model from the
+  janitor's check, say what the exposure ended up as, and remind them `/kovault:settings` changes
+  the local config.
+- **Row written but `embedded_at` stayed null after that wait**: say plainly: *the vault is storing
+  but not embedding, so nothing written from now on will be findable by meaning.* Run a bare
+  `/mcp__kovault__janitor` again: its embedding check and its list of rows given up on name the
+  cause. On the server machine, `docker compose -p kovault logs kovault-mcp` shows the embed worker
+  warnings. Do not report success.
+- **Nothing written at all**: endpoint, token, or the server being down. `curl -s -o /dev/null
+  -w '%{http_code}' <endpoint>`: `401` means the token is wrong, anything else means it is not
   reachable.

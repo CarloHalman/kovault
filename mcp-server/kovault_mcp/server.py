@@ -12,6 +12,7 @@ its own access and says nothing about who is calling.
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -586,15 +587,24 @@ def _bm25_terms(terms: list[str]) -> str:
 QUERY_EMBED_TIMEOUT = 12.0
 
 
-def _embedding_endpoint() -> str:
-    """The configured embedding endpoint for a message: scheme, host, port and path only, so a
-    login or token in the URL is never shown."""
+def _safe_url(url, fallback: str = "an unreadable address") -> str:
+    """An address for a message: scheme, host, port and path only, so a login or token in the URL
+    is never shown."""
     try:
-        u = httpx.URL(str(db().settings()["embedding"]["endpoint"]))
+        u = httpx.URL(str(url))
         port = f":{u.port}" if u.port else ""
         return f"{u.scheme}://{u.host}{port}{u.path}".rstrip("/")
+    except Exception:
+        return fallback
+
+
+def _embedding_endpoint() -> str:
+    """The configured embedding endpoint for a message."""
+    try:
+        url = db().settings()["embedding"]["endpoint"]
     except Exception:                            # a bad setting must not hide the real note
         return "the configured endpoint"
+    return _safe_url(url, "the configured endpoint")
 
 
 def _query_vector(text: str) -> tuple[str | None, str | None]:
@@ -2545,11 +2555,127 @@ def write(blocks: list[str]) -> str:
 
 _JANITOR_FLAGS = {"lint", "dedupe", "embed", "relink", "normalize-people"}
 
+# The embedding check (issue 133). A short string, so a model that is loaded answers fast; the
+# limit leaves room for a model that has to load first.
+EMBED_PROBE_TEXT = "kovault dimension probe"
+EMBED_PROBE_TIMEOUT = 60.0
+_EMBEDDING_KEYS = {"endpoint", "model", "dims", "timeout"}
+
+
+def _vector_width() -> int | None:
+    """The width of the vector columns, fixed when the schema was created (halfvec(<n>))."""
+    r = db().query_one("SELECT format_type(atttypid, atttypmod) t FROM pg_attribute "
+                       "WHERE attrelid = 'headers'::regclass AND attname = 'embedding'")
+    m = re.search(r"\((\d+)\)", (r or {}).get("t") or "")
+    return int(m.group(1)) if m else None
+
+
+def _probe_embedding(s: dict) -> tuple[int | None, str | None]:
+    """Embed one short string with the setting `s`. Returns (width the model sent, None) or
+    (None, why it failed). Raw width, before any truncation."""
+    client = EmbeddingClient(endpoint=str(s["endpoint"]), model=str(s["model"]),
+                             dims=int(s.get("dims") or 4000), timeout=EMBED_PROBE_TIMEOUT)
+    try:
+        return len(client._raw(EMBED_PROBE_TEXT, timeout=EMBED_PROBE_TIMEOUT)), None
+    except (httpx.ConnectError, httpx.ConnectTimeout, OSError) as e:
+        return None, f"unreachable from the server ({type(e).__name__})"
+    except httpx.TimeoutException:
+        return None, f"no answer within {EMBED_PROBE_TIMEOUT:g} seconds"
+    except httpx.HTTPStatusError as e:
+        return None, f"the endpoint answered HTTP {e.response.status_code}"
+    except Exception as e:                       # not the OpenAI shape, or anything else
+        return None, f"the answer was not an embedding ({type(e).__name__})"
+    finally:
+        client.close()
+
+
+def _embedding_findings(s: dict, width: int | None) -> tuple[list[str], bool]:
+    """Check the setting `s` against the endpoint and the vector columns. Returns the report
+    lines and whether the setting works."""
+    shown = f"model {s.get('model')} at {_safe_url(s.get('endpoint'))}, dims {s.get('dims')}"
+    got, err = _probe_embedding(s)
+    if err:
+        return [f"Embedding check FAILED: {shown}: {err}. Nothing written from now on becomes "
+                "searchable by meaning."], False
+    lines = [f"Embedding check: {shown}; the model sends {got} numbers per vector"
+             + (f", the vector columns hold {width}." if width else ".")]
+    ok = True
+    if width and got < width:
+        lines.append(f"Embedding check FAILED: the model sends {got} numbers and the columns need "
+                     f"{width}. A vector cannot be padded, so no row becomes searchable by meaning.")
+        ok = False
+    if width and int(s.get("dims") or 0) != width:
+        lines.append(f"Embedding check FAILED: the setting dims is {s.get('dims')} and the columns "
+                     f"hold {width}. Set dims to {width}.")
+        ok = False
+    return lines, ok
+
+
+
+
+def _embedding_check() -> list[str]:
+    """The bare janitor run's embedding lines. Never raises: a broken check is itself reported."""
+    try:
+        lines, _ = _embedding_findings(db().settings()["embedding"], _vector_width())
+        return lines
+    except Exception as e:
+        return [f"Embedding check could not run: {type(e).__name__}."]
+
+
+def _set_embedding(change: dict) -> tuple[list[str], dict | None]:
+    """Check a new `embedding` setting and store it when it works. Returns the report lines and
+    the stored setting, or None when it was refused. Needs the sql right: the setting decides how
+    the whole vault is embedded."""
+    token = _caller_token()
+    if token is not None and not token.allows(tk.SQL):
+        return [f"Embedding setting NOT changed: this token ({token.label}) needs the sql right to "
+                f"change it and has {token.describe()}."], None
+    unknown = sorted(set(change) - _EMBEDDING_KEYS)
+    if unknown:
+        return [f"Embedding setting NOT changed: unknown key(s) {', '.join(unknown)}. Valid: "
+                f"{', '.join(sorted(_EMBEDDING_KEYS))}."], None
+    current = dict(db().settings()["embedding"])
+    new = {**current, **{k: v for k, v in change.items() if v not in (None, "")}}
+    try:
+        new["dims"] = int(new["dims"])
+        if "timeout" in new:
+            new["timeout"] = float(new["timeout"])
+    except (TypeError, ValueError):
+        return ["Embedding setting NOT changed: dims must be a whole number and timeout a number "
+                "of seconds."], None
+    if new.get("model") != current.get("model") and _any_embedded():
+        return [f"Embedding setting NOT changed: the model would change from {current.get('model')} "
+                f"to {new.get('model')}, and rows are already embedded with the old one. Vectors of "
+                "two models cannot be compared, so this needs a full re-embed, which the janitor "
+                "does not offer."], None
+    lines, ok = _embedding_findings(new, _vector_width())
+    if not ok:
+        return lines + ["Embedding setting NOT changed."], None
+    with db().connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO settings (key, value) VALUES ('embedding', %s) "
+                        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", (Json(new),))
+        conn.commit()
+    return lines + ["Embedding setting changed."], new
+
+
+def _any_embedded() -> bool:
+    r = db().query_one("SELECT EXISTS (SELECT 1 FROM headers WHERE embedded_at IS NOT NULL) "
+                       "OR EXISTS (SELECT 1 FROM tasks WHERE embedded_at IS NOT NULL) "
+                       "OR EXISTS (SELECT 1 FROM decisions WHERE embedded_at IS NOT NULL) "
+                       "OR EXISTS (SELECT 1 FROM sources WHERE embedded_at IS NOT NULL) AS any")
+    return bool((r or {}).get("any"))
+
 
 @mcp.tool(annotations={"destructiveHint": True})
-def janitor(flags: list[str] | None = None) -> str:
+def janitor(flags: list[str] | None = None, embedding: dict | None = None) -> str:
     """Kovault maintenance. Bare (no flags) = diagnose only: run checks, write a janitor_reports
-    row, change nothing. Flags opt into work: -lint (renumber header indexes + prune redundant
+    row, change nothing. The checks include the embedder: it is asked to embed one short string,
+    and the report says whether it answered and whether its vector width fits the database.
+    embedding: change the `embedding` server setting, any of {endpoint, model, dims, timeout}; the
+    rest keeps its value. The new setting is checked first the same way and stored only when it
+    works. Needs a token with the sql right. A model change is refused once rows are embedded.
+    Flags opt into work: -lint (renumber header indexes + prune redundant
     parent/grandparent task-dependency edges), -dedupe (merge
     duplicate sources by sha256 and identical headers -> trash losers), -embed (re-embed rows
     with embedded_at < updated_at or null), -relink (re-resolve [[wikilinks]] over all live rows
@@ -2571,6 +2697,17 @@ def janitor(flags: list[str] | None = None) -> str:
                       + (" `-freshness` was removed in 1.5.0 with the freshness column; page age"
                          " now lives in lifecycle + updated_at." if "freshness" in unknown else ""))
 
+    # ---- the embedding setting: change it (issue 133) ----
+    if isinstance(embedding, str):             # a client that sends the object JSON encoded
+        try:
+            embedding = json.loads(embedding)
+        except ValueError:
+            embedding = {"_": embedding}         # reported below as an unknown key
+    if embedding:
+        lines, stored = _set_embedding(embedding)
+        report.extend(lines)
+        counts["embedding_set"] = bool(stored)
+
     # ---- diagnostics (always) ----
     diag = _janitor_diagnose()
     counts["diagnostics"] = diag
@@ -2587,6 +2724,8 @@ def janitor(flags: list[str] | None = None) -> str:
         report.append(f"Embedding given up on {len(diag['embed_given_up'])} row(s), too slow for "
                       "the embedder even on a retry; split or shorten them: " + ", ".join(
                           f'{g["title"]} ({g["table"]} {g["id"]})' for g in diag["embed_given_up"]))
+    if not flags and not embedding:          # outside the transaction: the probe can take a minute
+        report.extend(_embedding_check())
     if diag["orphan_task_sample"]:
         shown = len(diag["orphan_task_sample"])
         report.append(f"Orphan tasks (showing {shown} of {diag['orphan_tasks']}): " + ", ".join(
