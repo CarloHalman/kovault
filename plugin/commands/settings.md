@@ -26,5 +26,7 @@ Change the user's **local** Kovault config (per-user, on this machine).
    controls the PostToolUse logging, so turning it on here does not unlock `sql`.
 
 Note: **server-wide** settings (RRF k, cutoff ladder, embedding
-model/endpoint) live in the DB `settings` table, not here — they are admin-tunable via SQL,
-not per user.
+model/endpoint, `embedding.timeout`) live in the DB `settings` table, not here — they are
+admin-tunable via SQL, not per user. `embedding.timeout` is the time limit of one embed request in
+seconds, default 300. The settings `embed_worker.batch` and `embed_worker.max_retries` are still
+stored but do nothing: the worker always sends one row per request.

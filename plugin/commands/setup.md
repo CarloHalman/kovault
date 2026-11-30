@@ -100,6 +100,10 @@ Read the number:
   their word for it and carry on to the verification in step 7, which will catch it if they are
   wrong.
 
+A slow processor embedder may need a higher `embedding.timeout` (seconds, default 300, a server
+setting in the same `settings` table), since the worker sends one row per request and a long chunk
+can take minutes.
+
 Write the endpoint/model into the setting:
 
 ```sql
