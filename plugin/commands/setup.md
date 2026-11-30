@@ -33,7 +33,7 @@ does, you can do the work; if it does not, you can only tell them what to run ov
 Only if the backend is on this machine. Ask which they want, and say what it means:
 
 - **This machine only** (default) — `KOVAULT_BIND=127.0.0.1` in `docker/.env`.
-- **One other interface** — a VPN or LAN address, e.g. `KOVAULT_BIND=10.0.0.5`. Prefer this over
+- **One other interface** — a VPN or LAN address, e.g. `KOVAULT_BIND=192.0.2.5`. Prefer this over
   "everything".
 - **Everything** — `KOVAULT_BIND=0.0.0.0`. Only behind a firewall they trust.
 
