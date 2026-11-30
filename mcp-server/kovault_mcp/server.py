@@ -1531,6 +1531,12 @@ def _write_label(data: dict) -> str:
 _NORM_TITLE = "lower(f_unaccent(regexp_replace(coalesce(%s,''),'[-\\s]+','','g')))"
 
 
+# A new task is called a duplicate of an existing one only above this trigram similarity. The
+# database's own cut (0.3) matched two titles that shared one phrase (sim 0.41), which is a shared
+# noun and not the same work (issue 18). Real duplicates differ by a word or two and score above it.
+_TASK_DUP_SIM = 0.6
+
+
 def _similar_task_warn(cur, title: str | None) -> list[str]:
     """Cheap near-duplicate check on task insert: trigram-match the new title against live tasks
     (uses tasks_title_norm_trgm, no embedding/LLM call). Warns, never blocks."""
@@ -1541,11 +1547,12 @@ def _similar_task_warn(cur, title: str | None) -> list[str]:
         f"FROM tasks WHERE trashed_at IS NULL AND title_norm %% {_NORM_TITLE} "
         f"ORDER BY sim DESC LIMIT 3",
         (title, title))
-    hits = cur.fetchall()
+    hits = [r for r in cur.fetchall() if float(r["sim"]) >= _TASK_DUP_SIM]
     if not hits:
         return []
     joined = "; ".join(f'"{r["title"]}" ({r["id"]}, sim {r["sim"]})' for r in hits)
-    return [f"similar task(s) already exist — {joined}. Update one instead of duplicating?"]
+    return [f"similar task(s) already exist — {joined}. The titles are close (sim 1.00 is "
+            "identical): if it is the same work, update that task instead of duplicating it."]
 
 
 # E6: probe decisions + headers (not pages — pages has no title_norm/trgm index, and a page's
