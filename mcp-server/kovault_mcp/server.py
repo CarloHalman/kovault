@@ -2116,6 +2116,24 @@ def _dispatch_block_inner(cur, p: dict, user: str, actor: str) -> str:
     return f"inserted {table} {_write_label(ins)} ({nid}){_tag(notes)}" + _warns(warns)
 
 
+_KIND_TABLES = [(t, k) for k, t in bl.TABLE.items() if k not in ("page", "edit")]
+
+
+def _infer_kind(rid: str) -> str | None:
+    """The kind a block's id belongs to, when the block has no `type:` and so was read as a page.
+    A page wins; otherwise the id must match rows in exactly one other table. None leaves the block
+    a page, and dispatch then reports the id as not found like before."""
+    pat = str(rid) + "%"
+    tables = [("pages", "page")] + _KIND_TABLES
+    rows = db().query(" UNION ALL ".join(f"(SELECT '{t}' AS t FROM {t} WHERE id::text LIKE %s LIMIT 2)"
+                                         for t, _ in tables), [pat] * len(tables))
+    hit = [r["t"] for r in rows]
+    if not hit or "pages" in hit:
+        return None
+    kinds = {k for t, k in tables if t in hit}
+    return kinds.pop() if len(kinds) == 1 else None
+
+
 @mcp.tool
 def write(blocks: list[str]) -> str:
     """Create or update entities from template blocks — the single write path.
@@ -2173,6 +2191,10 @@ def write(blocks: list[str]) -> str:
     for i, b in enumerate(blocks):
         try:
             p = bl.parse_block(b)
+            if p.get("untyped"):            # id but no `type:`: the id says which kind it is
+                kind = _infer_kind(p["id"])
+                if kind:
+                    p = bl.parse_block(b, kind_hint=kind)
         except bl.BlockError as e:
             results[i] = f"(error: block {i}: {e})"
             continue

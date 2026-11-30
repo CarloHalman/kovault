@@ -281,9 +281,11 @@ def classify(raw: dict) -> str:
     return t if t in _MARKERS else "page"
 
 
-def parse_block(text: str) -> dict:
+def parse_block(text: str, kind_hint: str | None = None) -> dict:
     """One template block -> {kind, table, id, fields, trashed, revive?, warnings}. `fields` are DB columns
-    (empty value -> None; ", "-list -> list). Raises BlockError on a malformed block."""
+    (empty value -> None; ", "-list -> list). Raises BlockError on a malformed block.
+    A block with an id and no `type:` is read as a page and carries `untyped: True`: the caller may
+    look the id up and parse again with `kind_hint` set to the kind the id belongs to."""
     fm_lines, body = _split(text)
     extra = _count_extra_templates(body)
     if extra:
@@ -292,7 +294,7 @@ def parse_block(text: str) -> dict:
             "blocks[] element, not several joined in one string (only the first would be written)")
     fm_warns: list[str] = []
     raw = _frontmatter(fm_lines, fm_warns)
-    kind = classify(raw)
+    kind = kind_hint or classify(raw)
     jkey = _JUNCTION_KEYS.get(kind)
     add_key = rem_key = None
     if jkey:
@@ -342,6 +344,8 @@ def parse_block(text: str) -> dict:
                kind == "header" and k == "body" and not (v or "").strip())}) + body_warns + fm_warns}
     if tv is not None and not trashed:
         out["revive"] = True
+    if kind == "page" and out["id"] and not (raw.get("type") or "").strip():
+        out["untyped"] = True
     if jkey and jkey in raw:                    # full roster: present -> reconcile (empty clears all)
         out[jkey], w = _id_list(raw[jkey])
         out["warnings"] += w
