@@ -768,6 +768,14 @@ def _columns_for(table: str, kind: str, build, columns: list[str] | None,
     return keep, err
 
 
+def _real_columns(table: str, names) -> str:
+    """A line naming the columns a caller may use, added after an unknown-column error: guessing a
+    name costs a round trip, so the error says what the table really has. Machine columns stay out
+    (render.hidden). It follows the existing message on its own line, so that text stays as it was."""
+    return (f"\nthe columns of {table} are: "
+            + ", ".join(sorted(c for c in names if not rnd.hidden(c))))
+
+
 def _resolve_columns(kind: str, available, default: list[str], columns: list[str] | None,
                      always: set[str] = frozenset({"id"})) -> tuple[list[str], str | None]:
     """Turn the `columns` parameter into the ordered list of columns to show (I1). Three modes:
@@ -879,7 +887,7 @@ def _precise_lookup(tables, filters, count, limit, offset, columns=None,
         col, op, val = f.get("column"), (f.get("op") or "=").lower(), f.get("value")
         op = _OP_ALIASES.get(op, op)
         if col not in cols:
-            return f"(precise: unknown column {col} on {table})"
+            return f"(precise: unknown column {col} on {table})" + _real_columns(table, cols)
         if op not in ROWS_OPS:
             return f"(precise: op {op} not allowed; use {_OPS_TEXT})"
         clause, param = _filter_clause(table, col, op, val)
@@ -901,7 +909,8 @@ def _precise_lookup(tables, filters, count, limit, offset, columns=None,
         default = [label, _PRECISE_DISP[table]] + (["status"] if stat else []) + ["id"]
         sel, err = _columns_for(table, kind, lambda c: (c, default), columns)
         if err:
-            return f"(precise columns: {err})"
+            return f"(precise columns: {err})" + (
+                _real_columns(table, cols) if err.startswith("unknown column") else "")
         # Safe to interpolate: _resolve_columns rejects any name not in the reflected column set,
         # so nothing reaches the SELECT that Postgres did not report as a column of this table.
         rows_ = db().query(
@@ -1274,7 +1283,9 @@ def fetch(
                            [c for c in avail if not rnd.hidden(c)] + list(rosters)),
             columns, _always_cols(kind))
         if err:
-            return f"(fetch columns: {err})"
+            return f"(fetch columns: {err})" + (
+                _real_columns(bl.TABLE[kind], set(_cols(bl.TABLE[kind])) | set(rosters))
+                if err.startswith("unknown column") else "")
         keep[kind] = set(sel)
     for pid in pages or []:
         pid, err = _full_id("pages", pid)
@@ -1463,7 +1474,7 @@ def rows(table: str, where: list[dict] | None = None, limit: int = 50) -> str:
         col, op, val = cond.get("column"), (cond.get("op") or "=").lower(), cond.get("value")
         op = _OP_ALIASES.get(op, op)
         if col not in cols:
-            return f"(unknown column {col} on {table})"
+            return f"(unknown column {col} on {table})" + _real_columns(table, cols)
         if op not in ROWS_OPS:
             return f"(op {op} not allowed; use {_OPS_TEXT})"
         clause, param = _filter_clause(table, col, op, val)
