@@ -2157,6 +2157,21 @@ def _not_null_hint(kind: str, msg: str) -> str:
         " (`type:` is the kind marker, so it is a separate key)" if key.endswith("type") else "")
 
 
+_BAD_TIMESTAMP = re.compile(r'invalid input syntax for type timestamp[\w ]*: "(.*)"')
+
+
+def _bad_timestamp_hint(p: dict, msg: str) -> str:
+    """A raw timestamp error quotes the value but not the field. Name the field and the format
+    (issue 44). Words are not parsed: they belong in a description, not in `at` or `deadline`."""
+    m = _BAD_TIMESTAMP.search(msg)
+    if not m:
+        return msg
+    bad = m.group(1)
+    keys = [bl.template_key(p["kind"], c) for c, v in p["fields"].items() if str(v) == bad]
+    return (f"field '{keys[0] if keys else 'timestamp'}': '{bad}' is not a timestamp, write ISO 8601 "
+            "such as 2026-10-24T20:07:00+00:00 (words belong in the description)")
+
+
 _KIND_TABLES = [(t, k) for k, t in bl.TABLE.items() if k not in ("page", "edit")]
 
 
@@ -2259,7 +2274,7 @@ def write(blocks: list[str]) -> str:
                         line = _dispatch_block(cur, p, user, actor)
                     except Exception as e:              # psycopg puts DETAIL/HINT on their own
                         line = (f"(error: block {i} ({p['kind']}): "  # lines; keep it to one
-                                f"{_not_null_hint(p['kind'], ' '.join(str(e).split()))})"
+                                f"{_bad_timestamp_hint(p, _not_null_hint(p['kind'], ' '.join(str(e).split())))})"
                                 + _warns(p.get("warnings") or []))   # a typo'd key explains the miss
                     cur.execute(f"ROLLBACK TO SAVEPOINT {sp}" if _failed(line)
                                 else f"RELEASE SAVEPOINT {sp}")
