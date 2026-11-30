@@ -8,6 +8,7 @@ only — runs in the user's environment (Windows/macOS/Linux).
 import json
 import socket
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -21,14 +22,27 @@ def load_config() -> dict:
         return {}
 
 
+# Seconds to wait before each retry. The server can need about 17 seconds after a cold boot to
+# bind its port, so the probe tries at t=0, 1, 3, 7, 13 and 25 seconds, then warns.
+RETRY_DELAYS = (1, 2, 4, 6, 12)
+
+
 def reachable(endpoint: str) -> bool:
     try:
         u = urlparse(endpoint)
         port = u.port or (443 if u.scheme == "https" else 80)
-        with socket.create_connection((u.hostname, port), timeout=2):
-            return True
+        host = u.hostname
     except Exception:
         return False
+    for delay in (0,) + RETRY_DELAYS:
+        if delay:
+            time.sleep(delay)
+        try:
+            with socket.create_connection((host, port), timeout=2):
+                return True
+        except Exception:
+            continue
+    return False
 
 
 def main() -> None:
