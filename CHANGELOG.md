@@ -25,8 +25,13 @@ history follows below, plugin first.
 
 - The working rules come from the server, so they match the server you run. The plugin no longer
   carries them.
-- The commands update, janitor and help are now server prompts: `/mcp__kovault__update`,
-  `/mcp__kovault__janitor` and `/mcp__kovault__help`. The plugin commands of those names are gone.
+- The commands update, ingest, janitor and help are now server prompts: `/mcp__kovault__update`,
+  `/mcp__kovault__ingest`, `/mcp__kovault__janitor` and `/mcp__kovault__help`. The plugin commands
+  of those names are gone, `/kovault:ingest` included. The session start hook names the local
+  Kovault folder, so ingest still saves originals to `sources/` and empties `_inbox/`.
+- A bare janitor run checks the embedder: whether it answers and whether its vector width fits the
+  database. The janitor's new `embedding` argument changes the embedding setting after the same
+  check, for a token with the `sql` right only. Setup uses both instead of SQL.
 - The vault `CLAUDE.md` that the old plugin wrote is renamed to `CLAUDE.md.bak` once, so it no longer
   repeats the rules.
 - `write` warns about likely mistakes and hints at the key you probably meant.
@@ -56,14 +61,17 @@ Issues closed in this release:
   trash block that changes other fields, #50 and #93 read block style lists in rosters, #94 read
   YAML block scalars, #85 allow a `---` line inside a code fence, #86 keep a chunk body when an
   update omits it.
+- Server commands: #132 ingest served by the server, #133 janitor checks and sets the embedding.
 - Docker: #90 and #62 choose the embedding model and width at install.
-- Plugin: #95 retry the port probe at SessionStart, #115 update reports one line per write, #33 the
+- Plugin: #95 no false warning at SessionStart, since the port probe is gone, #115 update reports one line per write, #33 the
   name rule no longer opens every reply, #68 a task may be in several groups, #36 field names per row
   type, #10 three 1.5.2 behaviours documented, #9 documentation address as bind example, #8 setup
   uses paths of this repository, #7 document `embedding.timeout`, #6 embed worker failure handling
   in setup, #5 no promise of seconds before a row is searchable, #4 explain the lookup `note:`
   line, #2 janitor help covers relink and normalize, #1 and #3 janitor help covers rows the worker
-  gave up on.
+  gave up on, #134 setup points at this repository, #135 the README diagram puts the rules on the
+  server, #136 the export 401 message names the real token places, #137 the relocate script sends
+  the token, #138 the settings command no longer explains server settings by SQL.
 
 ## 1.6.0
 
