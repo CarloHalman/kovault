@@ -1799,6 +1799,11 @@ def _update_one(cur, table: str, rid: str, set_fields: dict, user: str, actor: s
     notes = _auto_doing(cur, table, rid, fieldset, written, actor, state_only)   # E5
     if table == "pages" and "title" in fieldset:               # rename cascade: rebuild paths, mark stale
         _rename_cascade(cur, rid, fieldset["title"])
+    if table == "headers" and "title" in fieldset:             # the chunk's own breadcrumb (issue 31)
+        cur.execute("SELECT title FROM pages WHERE id=%s", (row.get("page_id"),))
+        ptitle = (cur.fetchone() or {}).get("title") or ""
+        cur.execute("UPDATE headers SET path=%s WHERE id=%s",
+                    (f"{ptitle} > {fieldset['title']}" if fieldset["title"] else ptitle, rid))
     text_field = {"headers": "body", "tasks": "description",
                   "decisions": "description", "sources": "summary"}.get(table)
     if text_field and text_field in fieldset:
