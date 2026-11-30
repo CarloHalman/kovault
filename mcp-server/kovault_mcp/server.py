@@ -593,7 +593,7 @@ def _embedding_endpoint() -> str:
         u = httpx.URL(str(db().settings()["embedding"]["endpoint"]))
         port = f":{u.port}" if u.port else ""
         return f"{u.scheme}://{u.host}{port}{u.path}".rstrip("/")
-    except Exception:                            # noqa: BLE001: a bad setting must not hide the real note
+    except Exception:                            # a bad setting must not hide the real note
         return "the configured endpoint"
 
 
@@ -3108,7 +3108,7 @@ class _CallLog(ToolMiddleware):
         started = time.monotonic()
         try:
             result = await call_next(context)
-        except Exception as e:                   # noqa: BLE001  logged, then raised again unchanged
+        except Exception as e:                   # logged, then raised again unchanged
             await self._safe_record(context, _ms(started), "error: " + type(e).__name__,
                                     f"{type(e).__name__}: {e}")
             raise
@@ -3122,7 +3122,7 @@ class _CallLog(ToolMiddleware):
             summary += f" (token: {token.label})"
         try:
             await run_in_threadpool(self._record, context, duration, summary, text)
-        except Exception:                        # noqa: BLE001  a logging failure must not hide the reply
+        except Exception:                        # a logging failure must not hide the reply
             log.warning("debug_log: could not record a %s call", context.message.name)
 
     @staticmethod
@@ -3131,7 +3131,7 @@ class _CallLog(ToolMiddleware):
             return
         try:
             session = context.fastmcp_context.session_id
-        except Exception:                        # noqa: BLE001  no session outside a client request
+        except Exception:                        # no session outside a client request
             session = None
         with db().connection() as conn:
             with conn.cursor() as cur:
