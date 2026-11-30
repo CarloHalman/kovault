@@ -162,8 +162,10 @@ temporary and retries forever without surfacing anything, so writes keep succeed
 quietly stops seeing anything new.
 
 1. `write` a task titled `kovault setup probe <random 6 chars>`.
-2. Wait ~10 seconds (writes are fire-and-forget; the embed worker polls every 3s).
-3. `rows` on `tasks` filtered to that title, and check **`embedded_at` is not null**. That is the
+2. Wait ~10 seconds (writes are fire-and-forget; the embed worker polls every 3s). The probe row
+   is short, so it is normally fast, but a slow processor embedder can take longer.
+3. `rows` on `tasks` filtered to that title, and check **`embedded_at` is not null**. If it is
+   still null, keep polling for up to about 5 minutes before you conclude anything. That is the
    embedder having actually answered — a keyword hit alone would prove nothing, since BM25 finds
    it with no embedding at all.
 4. `lookup` with `tables: ["tasks"]` and that random token, and confirm it comes back.
@@ -173,7 +175,7 @@ Then report:
 
 - **Worked** — say the vault is connected and embedding, name the endpoint and model, say what the
   exposure ended up as, and remind them `/kovault:settings` changes any of it.
-- **Row written but `embedded_at` stayed null** — say plainly: *the vault is storing but not
+- **Row written but `embedded_at` stayed null after that wait** — say plainly: *the vault is storing but not
   embedding, so nothing written from now on will be findable by meaning.* Check, in order: the
   embedding endpoint resolves from inside `kovault-mcp`, the model is pulled, the `embedding`
   setting matches what the probe used, and `docker compose -p kovault logs kovault-mcp` for embed

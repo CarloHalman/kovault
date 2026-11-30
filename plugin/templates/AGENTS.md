@@ -53,7 +53,8 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
   `members_add:`/`members_remove:`, `sources_add:`/`sources_remove:` touch only the named ids
   (adding one member to a 142-member group is one line). A block carrying both the full roster
   and a delta for the same junction is an error.
-- **Fire-and-forget:** ~5s delay before a new/updated row is searchable via `lookup`. `fetch` by id
+- **Fire-and-forget:** usually a few seconds before a new/updated row is searchable via `lookup`,
+  but minutes for a long chunk on a slow embedder. `fetch` by id
   is instant. To confirm a write immediately, `fetch` the id — do not `lookup`. Each block commits
   or fails **on its own** — a bad block fails alone, every valid sibling still writes — and the
   reply ends `N committed, M failed`. Resend only the failed blocks, never the whole batch.
