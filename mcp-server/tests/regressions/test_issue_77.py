@@ -35,7 +35,7 @@ class FakeDB:
                 yield outer.cur
 
             def rollback(self):
-                pass
+                return None
 
         yield Conn()
 

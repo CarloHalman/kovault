@@ -593,7 +593,7 @@ def _embedding_endpoint() -> str:
         u = httpx.URL(str(db().settings()["embedding"]["endpoint"]))
         port = f":{u.port}" if u.port else ""
         return f"{u.scheme}://{u.host}{port}{u.path}".rstrip("/")
-    except Exception:                            # noqa: BLE001 — a bad setting must not hide the real note
+    except Exception:                            # noqa: BLE001: a bad setting must not hide the real note
         return "the configured endpoint"
 
 

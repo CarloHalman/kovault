@@ -10,7 +10,7 @@ class Cur:
         self.hits = hits
 
     def execute(self, sql, params=None):
-        pass
+        return None
 
     def fetchall(self):
         return self.hits

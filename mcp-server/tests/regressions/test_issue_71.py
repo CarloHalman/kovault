@@ -35,7 +35,7 @@ class FakeDB:
                 yield outer.cur
 
             def commit(self):
-                pass
+                return None
 
         yield Conn()
 
