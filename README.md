@@ -252,6 +252,6 @@ needed).
 
 ## Licence
 
-Apache License 2.0, see [LICENSE](LICENSE). Third party parts: [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
+Apache License 2.0, see [LICENSE](LICENSE). The copyright holder is named in [NOTICE](NOTICE). Third party parts: [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
 
 Written by Claude Opus 5.5 and earlier Claude models.
