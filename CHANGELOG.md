@@ -71,6 +71,10 @@ Issues closed in this release:
   update omits it.
 - Server commands: #132 ingest served by the server, #133 janitor checks and sets the embedding.
 - Hooks: #130 fetch dedup removed, #131 the plugin's debug text joins the server's row.
+- Texts: #139 page fetch shows chunk ids, #140 and #141 export command names and flags, #142 debug_log
+  in rows and sql, #143 one report format, #144 no chunk path in ingest, #145 embedding README and
+  worker settings, #146 setup registers at user scope, #147 server README, #148 small tool text
+  slips, #149 settings, hooks and token texts agree.
 - Docker: #90 and #62 choose the embedding model and width at install.
 - Plugin: #95 no false warning at SessionStart, since the port probe is gone, #115 update reports one line per write, #33 the
   name rule no longer opens every reply, #68 a task may be in several groups, #36 field names per row
