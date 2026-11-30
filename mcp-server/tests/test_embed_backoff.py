@@ -123,7 +123,8 @@ def test_janitor_lists_given_up_rows(monkeypatch):
 
     monkeypatch.setattr(server, "_DB", DB())
     assert server._embed_given_up() == [
-        {"table": "headers", "id": "d8684fe6", "title": "6.2.3 Het (her)inrichten"}]
+        {"table": "headers", "id": "d8684fe6", "title": "6.2.3 Het (her)inrichten",
+         "timed_out": False}]
 
 
 def test_report_writes_a_janitor_row(monkeypatch):

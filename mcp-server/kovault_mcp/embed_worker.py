@@ -68,7 +68,9 @@ def _embed_batch(db, embedder, table: str, ids: list, timeout: float | None = No
 def _endpoint_down(e: Exception) -> bool:
     if e.__class__.__name__ in _DOWN:
         return True
-    return isinstance(e, httpx.HTTPStatusError) and e.response.status_code >= 500
+    # 404: the model is not pulled yet. The row is fine; the endpoint is not ready.
+    return isinstance(e, httpx.HTTPStatusError) and (
+        e.response.status_code >= 500 or e.response.status_code == 404)
 
 
 def _report(db, table: str, rid: str, err: Exception, attempt: str, given_up: bool) -> None:
@@ -77,7 +79,8 @@ def _report(db, table: str, rid: str, err: Exception, attempt: str, given_up: bo
     when = "its first try" if attempt == "first" else "its retry"
     text = (f"embed worker: {table} row {rid} {kind} on {when}: "
             f"{err.__class__.__name__}: {err}"
-            + (". Given up until the row is edited; split or shorten it." if given_up else
+            + ((". Given up until the row is edited; split or shorten it." if kind == "timed out"
+                else ". Given up until the row is edited.") if given_up else
                ". Passed over; retried once when nothing else waits."))
     counts = {"table": table, "id": rid, "attempt": attempt, "error": err.__class__.__name__,
               "timed_out": kind == "timed out", "given_up": given_up}

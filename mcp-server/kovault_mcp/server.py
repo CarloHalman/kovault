@@ -2722,10 +2722,13 @@ def janitor(flags: list[str] | None = None, embedding: dict | None = None) -> st
     for p in diag["duplicate_groups_name"]:
         report.append(f'Duplicate? name similarity {p["pct"]}%: "{p["name_a"]}" ({p["id_a"]}, '
                       f'{p["size_a"]} members) / "{p["name_b"]}" ({p["id_b"]}, {p["size_b"]} members)')
-    if diag.get("embed_given_up"):
-        report.append(f"Embedding given up on {len(diag['embed_given_up'])} row(s), too slow for "
-                      "the embedder even on a retry; split or shorten them: " + ", ".join(
-                          f'{g["title"]} ({g["table"]} {g["id"]})' for g in diag["embed_given_up"]))
+    for slow, why in ((True, "too slow for the embedder even on a retry; split or shorten them"),
+                      (False, "failed for a reason other than a timeout; the cause is in the "
+                              "server log and the embed worker janitor reports")):
+        gone = [g for g in diag.get("embed_given_up", []) if g["timed_out"] == slow]
+        if gone:
+            report.append(f"Embedding given up on {len(gone)} row(s), {why}: " + ", ".join(
+                f'{g["title"]} ({g["table"]} {g["id"]})' for g in gone))
     if not flags and not embedding:          # outside the transaction: the probe can take a minute
         report.extend(_embedding_check())
     if diag["orphan_task_sample"]:
@@ -2932,7 +2935,8 @@ def _embed_given_up() -> list[dict]:
     unembedded and unedited since. Editing such a row queues it again, so it drops off this list."""
     out = []
     for r in db().query(
-            "SELECT counts->>'table' AS t, counts->>'id' AS id, max(created_at) AS at "
+            "SELECT counts->>'table' AS t, counts->>'id' AS id, max(created_at) AS at, "
+            "bool_or(counts->>'timed_out' = 'true') AS timed_out "
             "FROM janitor_reports WHERE 'embed-worker' = ANY(flags) "
             "AND counts->>'given_up' = 'true' GROUP BY 1, 2 ORDER BY 3"):
         if r["t"] not in et.COMPOSERS:
@@ -2942,7 +2946,8 @@ def _embed_given_up() -> list[dict]:
             f"AND (embedded_at IS NULL OR embedded_at < updated_at) AND updated_at <= %s",
             (r["id"], r["at"]))
         if row:
-            out.append({"table": r["t"], "id": _short_id(r["id"]), "title": row["title"]})
+            out.append({"table": r["t"], "id": _short_id(r["id"]), "title": row["title"],
+                        "timed_out": bool(r.get("timed_out"))})
     return out
 
 
