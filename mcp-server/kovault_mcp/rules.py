@@ -17,7 +17,7 @@ Kovault is a knowledge vault in PostgreSQL. Reach it only through these tools, n
 READ
 - Search before answering. Call lookup first, never answer from memory. Read the CHUNKS and PAGES index, then fetch what likely holds the answer. For a big page, lookup it with outline_page.
 - A thin result does not mean "not there". Retry with another surface form (Foo-Viewer, foo viewer) and in the other language before you conclude it is missing.
-- A note: line in a lookup result means the embedder did not answer in 12 seconds, so the ranking used keywords only, with no ranking by meaning. Treat it as weaker and retry later.
+- A note: line in a lookup result means the embedder did not answer in 12 seconds, so the ranking used keywords, trigrams and links, with no ranking by meaning. Treat it as weaker and retry later.
 - Exact lists and counts: lookup with filters and count=true (precise mode), not rows or sql. rows is the backup path only.
 - Ids print as 8 characters. A short prefix works in fetch, snippet and write. An ambiguous prefix errors, never guesses.
 - fetch before you edit a page or chunk, so the edit builds on current content.

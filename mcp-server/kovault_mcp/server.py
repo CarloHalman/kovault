@@ -1059,7 +1059,7 @@ def lookup(
     outline_page: instead of searching, return every chunk of one page (id/index/title/blurb)
         so you can pick the right chunk in a large page.
     scores: default off — only the fused rrf score is shown. Set true to also print the
-        per-signal vec/kw/graph columns (debugging ranking); costs ~3 extra columns per row.
+        per-signal vec/kw/graph/trg columns (debugging ranking); costs 4 extra columns per row.
     filters: PRECISE mode — exact/deterministic filtering instead of ranked search. A list of
         {column, op, value} (op in =,!=,>,<,>=,<=,ilike,in) over the FIRST table in `tables`
         (pages/headers/tasks/decisions/sources/groups). count=true returns just the total;
@@ -1386,10 +1386,10 @@ def fetch(
     members: for `groups` only (C2) — forces the member roster's shape instead of the size
         threshold deciding it. 'full' = labels, 'ids' = ids only, 'count' = just the number, no
         roster at all (cheapest — nothing to page through for a caller who only wants the size).
-        Omit to keep today's behaviour (labels under 25 members, ids-only above). `columns=
+        Omit to keep today's behaviour (labels up to 25 members, ids only above). `columns=
         ["-members"]` drops the roster entirely first; combined with that, `members` has nothing
         left to act on and is a no-op.
-    references: for `sources` only (issue 24) — the shape of the `referenced by` roster, the chunks
+    references: for `sources` only (issue 24): the shape of the `referenced by` roster, the chunks
         that cite the source. Omit to get the first 20 ids and a count of the rest. 'full' = every
         id, 'count' = just the number, no roster. `columns=["-referenced by"]` drops it entirely.
     id / ids: ids whose kind you do not know (or did not sort): each is looked up in every table
@@ -1404,7 +1404,7 @@ def fetch(
         return f"(fetch: members must be 'full', 'ids' or 'count' — got {members!r})"
     references = _norm_table(references)
     if references not in (None, "full", "count"):
-        return f"(fetch: references must be 'full' or 'count' — got {references!r})"
+        return f"(fetch: references must be 'full' or 'count', got {references!r})"
     parts: list[str] = []
     if id or ids:                  # agents guess these: find each id's kind (issue 61)
         lists = {"page": list(pages or []), "header": list(headers or []), "task": list(tasks or []),
@@ -1523,7 +1523,7 @@ def fetch(
         if more:
             rendered += (f"\n({len(ref_by)} chunks cite this source"
                          + ("" if references == "count" else f", {more} not shown")
-                         + " — references='full' lists them all)\n")
+                         + "; references='full' lists them all)\n")
         parts.append(rendered)
     for gid in groups or []:
         gid, err = _full_id("groups", gid)
@@ -1792,7 +1792,7 @@ def _similar_task_warn(cur, title: str | None) -> list[str]:
     if not hits:
         return []
     joined = "; ".join(f'"{r["title"]}" ({r["id"]}, sim {r["sim"]})' for r in hits)
-    return [f"similar task(s) already exist — {joined}. The titles are close (sim 1.00 is "
+    return [f"similar task(s) already exist: {joined}. The titles are close (sim 1.00 is "
             "identical): if it is the same work, update that task instead of duplicating it."]
 
 
@@ -2447,8 +2447,8 @@ def write(blocks: list[str]) -> str:
     """Create or update entities from template blocks — the single write path.
 
     Each element of `blocks` is ONE `---`-fenced frontmatter template, the SAME shape `fetch`
-    returns, so you write what you read. `blocks` is a LIST (batch = several templates, one
-    transaction); pass one element for a single write, e.g.
+    returns, so you write what you read. `blocks` is a LIST (batch = several templates); pass one
+    element for a single write, e.g.
     `blocks=["---\\ntype: task\\ntitle: Ship it\\n---", "---\\ntitle: Release notes\\n---"]`
     writes two rows in one call.
 
@@ -2474,13 +2474,13 @@ def write(blocks: list[str]) -> str:
     - Junction rosters are LISTS of ids. Full form (present = set to exactly that list, empty =
       clear all, absent = leave alone): a task's `blockers:`, a group's `members:`
       (entity ids), a header's `sources:`. Each also takes `<key>_add:`/
-      `<key>_remove:` (e.g. `members_add:`, `members_remove:`) to touch only those ids — send one
+      `<key>_remove:` (e.g. `members_add:`, `members_remove:`) to touch only those ids; send one
       form per block, not both. Bracketed lists work (`members_add: [a, b]`); an entry that yields
       no id is reported.
     - Editing a `todo` task's title or description moves it to `doing`. Triage-only edits (priority,
       scope, deadline, responsible) do not, and any `status:` you write wins.
-    - Fire-and-forget: ~5s before a new/updated row is searchable via `lookup`. `fetch` by id is
-      instant: to confirm a write, `fetch` the id, do not `lookup`.
+    - Fire-and-forget: seconds before a new/updated row is searchable via `lookup`, minutes for a
+      long chunk on a slow embedder. To confirm a write, `fetch` the id, do not `lookup`.
     - Per block, not all-or-nothing: a bad block fails ALONE and every valid sibling is still
       written. Reply: one line per block, then `N committed, M failed`; resend only the failed ones.
     - Keys by kind (a wrong key is dropped with a warning): task title, description, status,
@@ -2490,8 +2490,8 @@ def write(blocks: list[str]) -> str:
     - Enums: status todo|doing|done; priority
       low|medium|high|urgent; lifecycle live|archived|static; sourcetype website|file|server|database
       (needed with reference on a new source); grouptype project|topic|area (needed with name on a
-      new group; group_type and source_type are not keys); group status active|completed|idle
-     . scope is free text.
+      new group; group_type and source_type are not keys); group status active|completed|idle.
+      scope is free text.
     - Text after the closing `---` is stored only for pages and headers; for a task, decision,
       source or group put it in `description:`.
     - Limits (exceeding fails): title, group name, person name 64; blurb 256; page and source
@@ -3184,8 +3184,8 @@ async def relocate_sources(request: Request):
 
 @mcp.custom_route("/page-meta", methods=["GET"])
 async def page_meta(request: Request):
-    """Return {page_id: updated_at_iso} for the given ids. The dedup hook calls this to decide
-    whether a page changed since it was last fetched this session (edited -> allow a re-fetch)."""
+    """Return {page_id: updated_at_iso} for the given ids. The fetch dedup hook of plugins before
+    1.7.0 calls this to decide whether a page changed since it was last fetched in the session."""
     ids = [i.strip() for i in (request.query_params.get("ids") or "").split(",") if i.strip()]
     ids = [i for i in ids if _looks_uuid(i)]     # ignore non-uuid input rather than error on the cast
     if not ids:

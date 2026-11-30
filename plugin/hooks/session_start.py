@@ -3,7 +3,7 @@
 
 Injects the local config (username/nickname, update mode, Kovault folder) into context, before the model does
 any work. The working rules come from the server, so no CLAUDE.md is loaded from the vault
-folder. Stdlib only — runs in the user's environment (Windows/macOS/Linux).
+folder. Stdlib only: runs in the user's environment (Windows/macOS/Linux).
 """
 import json
 import sys
