@@ -1804,6 +1804,9 @@ def _update_one(cur, table: str, rid: str, set_fields: dict, user: str, actor: s
         ptitle = (cur.fetchone() or {}).get("title") or ""
         cur.execute("UPDATE headers SET path=%s WHERE id=%s",
                     (f"{ptitle} > {fieldset['title']}" if fieldset["title"] else ptitle, rid))
+    if table == "headers" and "body" in fieldset and "blurb" not in fieldset and row.get("blurb"):
+        warnings.append("body changed but blurb did not: the blurb may be stale, and it feeds "
+                        "search, so send an updated blurb: with the body")     # issue 67
     text_field = {"headers": "body", "tasks": "description",
                   "decisions": "description", "sources": "summary"}.get(table)
     if text_field and text_field in fieldset:
