@@ -2049,6 +2049,24 @@ def _dispatch_block_inner(cur, p: dict, user: str, actor: str) -> str:
             return "(edits are audit-log rows — write supports only delete via trashed: true)"
         cur.execute("DELETE FROM edits WHERE id=%s", (rid,))
         return f"deleted edit {rid}" if cur.rowcount else f"(error: edit id {rid} not found)"
+    if p["trashed"] and rid:
+        # A trash block only trashes. Any other field in it that differs from the stored row used to
+        # be dropped with no word, and a trashed row refuses later updates, so the change could
+        # not be sent after. Refuse it. Values equal to the stored ones are an echo of a fetched
+        # row (a round trip keeps a trashed row trashed) and pass; so do empty fields.
+        sent = {k: v for k, v in fields.items() if v is not None}
+        if kind == "header":
+            sent.pop("page_id", None)
+            sent.pop("index", None)
+        left = [bl.template_key(kind, c) for c in sorted(_drop_unchanged(cur, table, rid, sent))] \
+            if _row_state(cur, table, rid) else []
+        left += [k for k in ("blockers_add", "blockers_remove", "members_add", "members_remove",
+                             "sources_add", "sources_remove") if p.get(k)]
+        if left:
+            return (f"(error: a block with trashed: true only trashes the row, so {', '.join(left)} "
+                    "would be ignored: send trashed: true with just the id, or write the changes "
+                    "first in a separate block, with an empty `trashed:` line first if the row is "
+                    "already trashed)")
     if p["trashed"]:                                  # same on every table now (E3)
         return _trash_one(cur, table, rid, user, actor) if rid else f"(skip: trash needs an id — {kind})"
     if fields.get("lifecycle", _UNSET) is None:
