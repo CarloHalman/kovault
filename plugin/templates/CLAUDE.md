@@ -101,7 +101,9 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
   Obsidian-style `[[wikilinks]]` are resolved by title and converted to graph links on save.
 - **Timestamps in words**, e.g. `10th of December 2020 21:20`; the server composes embedding
   text deterministically from your fields.
-- **A task belongs to exactly one project group** — pick it, don't leave the task orphaned.
+- **Groups nest, and a subgroup's entries are also in its parent group.** A task may sit in the
+  parent group plus one or more subgroups. That is the real structure, not a rule break; do not
+  remove it from the parent. Don't leave a task in no group.
   Give planned work a real `scope` and a `responsible`; add a `deadline` only when a real
   external one exists, never a placeholder date. Set `status: doing` only once work has
   actually started, not while it's still just planned.
