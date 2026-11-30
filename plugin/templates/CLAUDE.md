@@ -73,7 +73,9 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
   - group: `name`, `description`, `grouptype`, `participants`, `status`, `lifecycle`
 - Enum values (a wrong one is rejected with the valid list): status `todo|doing|done`, priority
   `low|medium|high|urgent`, `lifecycle` (every content table) `live|archived|static`, source type
-  `website|file|server|database`, group type `project|topic|area`, group `status`
+  `website|file|server|database` (key `sourcetype:`, required with `reference:` on a new source),
+  group type `project|topic|area` (key `grouptype:`, required with `name:` on a new group; `type:`
+  stays the kind marker, so `group_type:` and `source_type:` are not keys), group `status`
   `active|completed|idle` (workflow state, separate from `lifecycle`'s visibility). `scope` is
   freeform text now, not an enum — `1 sprint`, `a few days`, whatever fits.
 

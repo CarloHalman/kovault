@@ -2116,6 +2116,20 @@ def _dispatch_block_inner(cur, p: dict, user: str, actor: str) -> str:
     return f"inserted {table} {_write_label(ins)} ({nid}){_tag(notes)}" + _warns(warns)
 
 
+_NOT_NULL = re.compile(r'null value in column "(\w+)" of relation "\w+"')
+
+
+def _not_null_hint(kind: str, msg: str) -> str:
+    """A raw NOT NULL error names a column the caller never typed (`type` of `groups`, when the key
+    is `grouptype:`). Say which template key is missing instead (issue 30)."""
+    m = _NOT_NULL.search(msg)
+    if not m:
+        return msg
+    key = bl.template_key(kind, m.group(1))
+    return f"a new {kind} needs `{key}:`" + (
+        " (`type:` is the kind marker, so it is a separate key)" if key.endswith("type") else "")
+
+
 _KIND_TABLES = [(t, k) for k, t in bl.TABLE.items() if k not in ("page", "edit")]
 
 
@@ -2218,7 +2232,8 @@ def write(blocks: list[str]) -> str:
                         line = _dispatch_block(cur, p, user, actor)
                     except Exception as e:              # psycopg puts DETAIL/HINT on their own
                         line = (f"(error: block {i} ({p['kind']}): "  # lines; keep it to one
-                                f"{' '.join(str(e).split())})")
+                                f"{_not_null_hint(p['kind'], ' '.join(str(e).split()))})"
+                                + _warns(p.get("warnings") or []))   # a typo'd key explains the miss
                     cur.execute(f"ROLLBACK TO SAVEPOINT {sp}" if _failed(line)
                                 else f"RELEASE SAVEPOINT {sp}")
                     results[i] = line

@@ -65,6 +65,9 @@ _OTHER_TOOL: dict[str, str] = {}
 # Auto-derived: any FIELD_MAP entry whose column differs from its template key.
 _RENAME_HINTS = {kind: {col: key for key, col in m.items() if col != key}
                  for kind, m in FIELD_MAP.items()}
+# Wrong spellings models reach for, since `type:` is already the kind marker (issue 30).
+_RENAME_HINTS["group"].update({"group_type": "grouptype", "kind": "grouptype"})
+_RENAME_HINTS["source"].update({"source_type": "sourcetype", "kind": "sourcetype"})
 
 
 def template_key(kind: str, col: str) -> str:
