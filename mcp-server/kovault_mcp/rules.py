@@ -153,7 +153,7 @@ Ingest content into Kovault. You read and structure the content; the server embe
    - Split at headings H1 to H3; deeper headings stay inside the body of their chunk.
    - Text before the first heading becomes the index 0 chunk titled "(intro)".
    - Write a short page `description` and, per chunk, a one line `blurb` and the body.
-   - Each chunk's `path` is `page title > H1 > H2 > H3` (drop the H1 when it equals the page title). One idea per chunk, so embeddings stay clean.
+   - One idea per chunk, so embeddings stay clean. Do not send a `path`: the server builds each chunk's breadcrumb itself.
    - Chunk titles at most 64 characters. A longer heading gets a short title and keeps the full heading in the body. Other field limits: the resource kovault://rules.
 3. **Write the source row first** with `write` (a `type: source` block): `sourcetype`, `reference` (path or URL), the `sha256` of the original and a short `description`. Dedupe first: look for a source with the same `sha256` (`lookup` in precise mode on `sources`). If one exists, do not ingest again: `fetch` it and `write` its `id` with today's date added to the `description` (its created date keeps the first one).
 4. **Write the page, then the chunks.** First one `write` block for the page (its `type:` is a free page type such as `note`), with `title` and `description` and no `id:`; the reply carries the new page id. Then one `write` call with a `type: header` block per chunk: `page_id`, `index`, `level`, `title`, `blurb`, `sources: [<the source id>]`, and the body after the closing `---`.
