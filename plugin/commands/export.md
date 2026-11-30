@@ -1,6 +1,6 @@
 ---
 description: Export your Kovault (knowledge vault / wiki / database) to a folder as an OKF markdown bundle (no AI, no context bloat).
-argument-hint: "[all | pages,tasks,decisions,sources,groups] [--group <name>] [--linked-to <id>] [--no-wikilinks] [--out <folder>]"
+argument-hint: "[--tables pages,tasks,decisions,sources,groups] [--group <name>] [--linked-to <id>] [--no-wikilinks] [--out <folder>]"
 allowed-tools: Bash, Read
 ---
 
@@ -10,7 +10,7 @@ downloads it straight to disk and unzips it into your Kovault folder. File conte
 context.
 
 **Run the script — one Bash step.** It reads `~/.kovault/config.json` (`endpoint`, `vault_path`,
-`username`) itself, so it needs no other input.
+`username`, `auth_token`) itself, so it needs no other input.
 ```
 "$(command -v python3 || command -v python)" "${CLAUDE_PLUGIN_ROOT}/scripts/kovault_export.py" $ARGUMENTS
 ```

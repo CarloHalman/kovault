@@ -6,7 +6,7 @@
   python kovault_export.py --no-wikilinks  keep [text](kind:uuid) links instead of [[Title]]
   python kovault_export.py --out /some/dir override the destination
 
-Reads ~/.kovault/config.json for `endpoint`, `vault_path`, `username`. The server's read-only
+Reads ~/.kovault/config.json for `endpoint`, `vault_path`, `username`, `auth_token`. The server's read-only
 /export route streams a ready-made zip whose folder tree is already nested
 (pages/<type>/, tasks/<status>/, decisions/<ISO-week>/, sources/<sourcetype>/ with
 `file` sources split by extension, groups/<grouptype>/), so this client just unzips it. The
