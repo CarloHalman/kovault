@@ -594,7 +594,15 @@ def _vector_hits(table: str, qvec: str) -> dict[str, dict]:
             LIMIT %(n)s
         """
     out = {}
-    for r in db().query(sql, {"q": qvec, "n": SEARCH_LIMIT}):
+    # The index scan stops after ef_search candidates, and the live and page filters drop some of
+    # them, so a plain query returns well under SEARCH_LIMIT rows. An iterative scan keeps going
+    # until the limit is met. SET LOCAL lasts for this transaction only.
+    with db().connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SET LOCAL hnsw.iterative_scan = relaxed_order")
+            cur.execute(sql, {"q": qvec, "n": SEARCH_LIMIT})
+            vrows = cur.fetchall()
+    for r in vrows:
         out[str(r["id"])] = {
             "id": str(r["id"]), "page_id": str(r["page_id"]) if r["page_id"] else None,
             "title": r["title"], "disp": r["disp"], "vector": float(r["score"]),
