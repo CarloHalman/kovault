@@ -1629,8 +1629,9 @@ def snippet(requests: list[dict]) -> str:
 def rows(table: str, where: list[dict] | None = None, limit: int = 50) -> str:
     """Backup path: raw read of ANY table (incl. edits / janitor_reports). where: a LIST of
     {column, op, value} filters (op whitelist = != > < >= <= ilike in), hard limit cap. Never
-    returns embedding/vector columns (too large to print). Every call goes to the server log, not
-    to debug_log, so future tool upgrades can learn where the main tools fell short. For exact filters/counts on the main
+    returns embedding/vector columns (too large to print). Every call goes to the server log, and
+    to debug_log while the server's debug setting is on, so future tool upgrades can learn where
+    the main tools fell short. For exact filters/counts on the main
     entities prefer `lookup(filters=[...], count=...)` (precise mode); use `rows` only for tables
     lookup can't reach (edits / janitor_reports / settings / debug_log). Never write SQL."""
     table = _norm_table(table)
@@ -1716,8 +1717,8 @@ def _sql_code_only(q: str) -> str:
 def sql(query: str) -> str:
     """Debug only: run a raw READ-ONLY SQL query (SELECT / WITH) against the Kovault DB, to experiment
     with retrieval the fixed tools don't express — so we can compare your queries to them. Off
-    unless the SERVER's `debug` setting is on. Every call goes to the server log; it reaches
-    debug_log only when it raises an error, or through the client's debug hook. Writes and
+    unless the SERVER's `debug` setting is on, so every call also goes to debug_log, like every
+    tool call while that setting is on, and to the server log. Writes and
     DDL are refused, the query runs in a READ ONLY transaction, and the result is capped."""
     # The gate is server-side (B2). It used to be the plugin's PreToolUse hook, which a non-plugin
     # client simply does not run: read-only-ness was enforced here, but whether the tool could be
