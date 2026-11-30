@@ -1,8 +1,10 @@
 """Issue 115: /update reports one line per write in a fixed format."""
+import runpy
 import unittest
 from pathlib import Path
 
-TEXT = (Path(__file__).resolve().parents[2] / "plugin/commands/update.md").read_text()
+# The update command is a server prompt now (rules.py).
+TEXT = runpy.run_path(str(Path(__file__).resolve().parents[2] / "mcp-server/kovault_mcp/rules.py"))["UPDATE_PROMPT"]
 
 
 class UpdateReportFormat(unittest.TestCase):

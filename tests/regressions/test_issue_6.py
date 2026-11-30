@@ -12,7 +12,7 @@ class SetupRetryText(unittest.TestCase):
     def test_real_behaviour_and_report(self):
         self.assertIn("gives up on the", TEXT)
         self.assertIn("janitor_reports", TEXT)
-        self.assertIn("bare `/kovault:janitor` run", TEXT)
+        self.assertIn("bare `/mcp__kovault__janitor` run", TEXT)
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ Use anything provided in `$ARGUMENTS`, otherwise ask concisely:
 - **Username** — stamped as `edited_by` on every edit (leading identity).
 - **Nickname** — how Kovault addresses the user in-session.
 - **Update mode** — `auto` (harvest each turn, driven by a directive injected at SessionStart) or
-  `manual` (only on `/kovault:update`).
+  `manual` (only on `/mcp__kovault__update`).
 - **Local Kovault folder** — **ask where they want it** and accept any absolute path. Different
   users keep it in different places: a Documents subfolder, a project directory, a drive root, a
   synced vault, etc. This folder holds the `_inbox/` drop folder and the `sources/`
@@ -171,7 +171,7 @@ quietly stops seeing anything new. The worker retries a refused or dropped conne
 error (5xx) with a back off. A timeout or any other error passes the row over; when nothing else
 waits, the row gets one retry of up to 600 seconds, and if that fails the worker gives up on the
 row until it is edited or the server restarts. Each failure is written to `janitor_reports`, and a
-bare `/kovault:janitor` run lists the rows given up on.
+bare `/mcp__kovault__janitor` run lists the rows given up on.
 
 1. `write` a task titled `kovault setup probe <random 6 chars>`.
 2. Wait ~10 seconds (writes are fire-and-forget; the embed worker polls every 3s). The probe row
@@ -191,7 +191,7 @@ Then report:
   embedding, so nothing written from now on will be findable by meaning.* Check, in order: the
   embedding endpoint resolves from inside `kovault-mcp`, the model is pulled, the `embedding`
   setting matches what the probe used, and `docker compose -p kovault logs kovault-mcp` for embed
-  worker warnings, then a bare `/kovault:janitor` run: its report lists the rows the worker gave up
+  worker warnings, then a bare `/mcp__kovault__janitor` run: its report lists the rows the worker gave up
   on. Do not report success.
 - **Nothing written at all** — endpoint, token, or the server being down. `curl -s -o /dev/null
   -w '%{http_code}' <endpoint>` — `401` means the token is wrong, anything else means it is not

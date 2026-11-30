@@ -1,8 +1,10 @@
 """Issue 1 (absorbs 3): janitor help covers rows the embed worker gave up on."""
+import runpy
 import unittest
 from pathlib import Path
 
-TEXT = (Path(__file__).resolve().parents[2] / "plugin/commands/janitor.md").read_text()
+# The janitor command is a server prompt now (rules.py).
+TEXT = runpy.run_path(str(Path(__file__).resolve().parents[2] / "mcp-server/kovault_mcp/rules.py"))["JANITOR_PROMPT"]
 
 
 class JanitorHelpGivenUp(unittest.TestCase):
