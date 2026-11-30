@@ -11,6 +11,7 @@ from .config import Config
 from .db import Database
 from . import embed_worker
 from . import server
+from .tokens import TokenListError
 
 
 def build() -> tuple[Config, object]:
@@ -23,7 +24,12 @@ def build() -> tuple[Config, object]:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    cfg, mcp = build()
+    try:
+        cfg, mcp = build()
+        tokens = cfg.tokens
+    except TokenListError as e:                           # a typo must not become open or wider access
+        logging.getLogger("kovault_mcp").error("token list not read, not starting: %s", e)
+        raise SystemExit(2)
     try:                                                  # deploy-order guard: migration first
         if not server.db().query("SELECT 1 FROM information_schema.columns "
                                  "WHERE table_name='pages' AND column_name='lifecycle'"):
@@ -41,11 +47,11 @@ def main() -> None:
                                poll=float(s.get("poll_seconds", 3)),
                                batch=int(s.get("batch", 8)),
                                max_retries=int(s.get("max_retries", 3)))
-    tokens = cfg.auth_tokens
     _warn_if_open(tokens, cfg)
     log = logging.getLogger("kovault_mcp")
     log.info("serving MCP on http://%s:%s/mcp (%s)", cfg.mcp_host, cfg.mcp_port,
-             f"bearer auth, {len(tokens)} token(s) accepted" if tokens else "NO AUTH")
+             (f"bearer auth, {len(tokens)} token(s) accepted: "
+              + ", ".join(t.describe() for t in tokens)) if tokens else "NO AUTH")
     mcp.run(transport="http", host=cfg.mcp_host, port=cfg.mcp_port,
             middleware=server.http_middleware(tokens))
 

@@ -7,6 +7,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from .tokens import Token, check_unique, parse_token_list, shared_token
+
 
 def _secret(value_env: str, file_env: str, default: str = "") -> str:
     """Prefer an inline env var, else read a *_FILE path (docker secret), else default."""
@@ -26,6 +28,8 @@ class Config:
     db_user: str = os.getenv("KOVAULT_DB_USER", "kovault")
     db_password: str = _secret("KOVAULT_DB_PASSWORD", "KOVAULT_DB_PASSWORD_FILE", "")
     auth_token: str = _secret("KOVAULT_AUTH_TOKEN", "KOVAULT_AUTH_TOKEN_FILE", "")
+    # tokens with a label and rights, one `label rights token` entry per line (see tokens.py)
+    token_list: str = _secret("KOVAULT_TOKEN_LIST", "KOVAULT_TOKEN_LIST_FILE", "")
     mcp_host: str = os.getenv("KOVAULT_MCP_HOST", "0.0.0.0")
     mcp_port: int = int(os.getenv("KOVAULT_MCP_PORT", "8000"))
 
@@ -39,6 +43,14 @@ class Config:
         out of their own vault, since they cannot fix it without a shell — and main.py shouts about
         it at every startup."""
         return [t.strip() for t in (self.auth_token or "").split(",") if t.strip()]
+
+    @property
+    def tokens(self) -> list[Token]:
+        """Everything the server accepts: the plain tokens above, each with every right, then the
+        token list. Raises TokenListError for a list it cannot read, which stops the server at
+        start. It never falls back to running open, because that would widen access."""
+        plain = [shared_token(t) for t in self.auth_tokens]
+        return check_unique(plain + parse_token_list(self.token_list))
 
     @property
     def dsn(self) -> str:

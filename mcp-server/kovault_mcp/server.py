@@ -6,8 +6,9 @@ group) plus `janitor` (server-side because it needs DB access, which only this s
 
 Identity: `edited_by`/`actor` are NOT model-set. The plugin injects them out-of-band via
 `X-Kovault-User` / `X-Kovault-Actor` HTTP headers (set by /setup); we fall back to env defaults.
-Those headers are CLAIMED identity, not proven — anyone holding the shared token can send any
-name. Per-user tokens (see token_identity) are what would make them proven.
+Those headers are CLAIMED identity, not proven: anyone holding a token can send any name. A
+token carries a label and rights (read, write, sql), see tokens.py; it hands a program or a place
+its own access and says nothing about who is calling.
 """
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ from .db import Database
 from .edits import log_edit
 from .embedding import EmbeddingClient
 from .links import SHORT_LINK_RE, parse_links, parse_obsidian_links
+from . import tokens as tk
 
 log = logging.getLogger("kovault_mcp")
 mcp = FastMCP("kovault", instructions=rules.CORE)
@@ -50,26 +52,19 @@ mcp = FastMCP("kovault", instructions=rules.CORE)
 # and /page-meta — which looks harmless — lists every page id and timestamp in the vault. So the
 # gate goes in ONE place that everything passes through, rather than a decorator per route that
 # the next route can forget to wear.
-SHARED_TOKEN_USER = "kovault"     # the identity every shared-token caller resolves to
+SHARED_TOKEN_USER = "kovault"     # the identity every token resolves to; the name comes from the header
+TOKEN_SCOPE_KEY = "kovault.token"  # where the gate leaves the caller's token for the tool middleware
+OPEN_TOKEN = tk.Token("open", tk.ALL_RIGHTS, "")    # stamped on every request when no token is set
 
 
-def token_identity(presented: str, tokens: list[str]) -> str | None:
+def token_identity(presented: str, tokens: list) -> str | None:
     """Which user is this token? `None` = not a valid token.
 
-    Every configured token is currently the one shared vault token, so any match resolves to the
-    same identity and the caller's NAME still comes from the X-Kovault-User header (_identity).
-    That header is a claim, not proof. Per-user tokens are what would make it proof, and this
-    function is the single place that would change to deliver them: return the user the token
-    belongs to instead of the shared constant, and _identity prefers that over the header.
-
-    compare_digest, never `==`: a plain string compare returns early on the first differing byte,
-    which leaks the token's content through response timing. Compared as bytes because
-    compare_digest rejects non-ASCII str, and a secret file can contain anything."""
-    p = presented.encode("utf-8")
-    for known in tokens:
-        if _secrets.compare_digest(p, known.encode("utf-8")):
-            return SHARED_TOKEN_USER
-    return None
+    Every configured token resolves to the same identity and the caller's NAME still comes from
+    the X-Kovault-User header (_identity). That header is a claim, not proof. A token says what
+    its holder may do (tokens.Token.rights), not who it is. `tokens` holds plain strings or
+    tokens.Token objects; the constant time comparison is tokens.find_token."""
+    return SHARED_TOKEN_USER if tk.find_token(presented, tokens) is not None else None
 
 
 def bearer_token(scope) -> str:
@@ -85,14 +80,26 @@ def bearer_token(scope) -> str:
 class BearerAuthMiddleware:
     """Raw ASGI, NOT starlette's BaseHTTPMiddleware: that one buffers the response body, which
     would break /mcp's streaming transport and /export's zip. This never touches the body — it
-    either answers 401 itself or steps out of the way entirely."""
+    either answers 401 or 403 itself or steps out of the way entirely.
 
-    def __init__(self, app, tokens: list[str]):
+    Every request that gets through carries its token in the ASGI scope (TOKEN_SCOPE_KEY), per
+    request, so the tool middleware reads the rights of the token that made THIS call. With no
+    token configured it lets everything through and stamps OPEN_TOKEN."""
+
+    def __init__(self, app, tokens: list):
         self.app = app
-        self.tokens = list(tokens)
+        self.tokens = tk.as_tokens(tokens)
 
     async def __call__(self, scope, receive, send):
-        if scope.get("type") == "http" and token_identity(bearer_token(scope), self.tokens) is None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        if not self.tokens:
+            scope[TOKEN_SCOPE_KEY] = OPEN_TOKEN
+            await self.app(scope, receive, send)
+            return
+        token = tk.find_token(bearer_token(scope), self.tokens)
+        if token is None:
             log.warning("401 %s %s — missing or invalid bearer token",
                         scope.get("method"), scope.get("path"))
             await JSONResponse(
@@ -100,14 +107,27 @@ class BearerAuthMiddleware:
                  "detail": "Kovault needs `Authorization: Bearer <token>` on every request."},
                 status_code=401, headers={"WWW-Authenticate": "Bearer"})(scope, receive, send)
             return
+        path = (scope.get("path") or "").rstrip("/") or "/"
+        need = tk.ROUTE_RIGHT.get(path)             # None = a path nobody listed: all rights
+        if path != tk.MCP_PATH and not token.allows(need):    # /mcp: the tool middleware decides
+            log.warning("403 %s %s: token %s lacks the %s right",
+                        scope.get("method"), path, token.label, need or "full")
+            await JSONResponse(
+                {"error": "forbidden",
+                 "detail": f"This token ({token.label}) has no {need or 'full'} right, "
+                           "which this route needs."},
+                status_code=403)(scope, receive, send)
+            return
+        scope[TOKEN_SCOPE_KEY] = token
         await self.app(scope, receive, send)
 
 
-def http_middleware(tokens: list[str]) -> list:
+def http_middleware(tokens: list) -> list:
     """Starlette middleware for the whole ASGI app, hooked in at main.main's mcp.run(). Applied
     before routing, so it covers /mcp and every custom route with no per-route opt-in. An empty
-    token list installs nothing: the server runs open, and main shouts about it."""
-    return [Middleware(BearerAuthMiddleware, tokens=tokens)] if tokens else []
+    token list makes it a pass-through: the server runs open, and main shouts about it. It is
+    installed either way, because the tool middleware refuses a request that carries no stamp."""
+    return [Middleware(BearerAuthMiddleware, tokens=tokens)]
 
 # ---- service singletons (configured by main.configure) --------------------------------
 _DB: Database | None = None
@@ -3123,6 +3143,7 @@ class _CallLog(ToolMiddleware):
 
 
 mcp.add_middleware(_CallLog())
+
 
 
 # =======================================================================================

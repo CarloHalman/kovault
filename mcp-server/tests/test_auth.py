@@ -8,6 +8,7 @@ import asyncio
 import json
 import unittest
 from contextlib import contextmanager
+from unittest import mock
 
 from kovault_mcp import server as sv
 from kovault_mcp.config import Config
@@ -124,8 +125,9 @@ class TestTokenIdentity(unittest.TestCase):
         # the one line in this release where the lazy version is actually wrong: `==` returns on
         # the first differing byte and leaks the token through timing
         import inspect
-        src = inspect.getsource(sv.token_identity)
-        self.assertIn("compare_digest", src)
+        from kovault_mcp import tokens
+        self.assertIn("compare_digest", inspect.getsource(tokens.find_token))
+        self.assertIn("find_token", inspect.getsource(sv.token_identity))   # one comparison, not two
 
 
 class TestBearerHeader(unittest.TestCase):
@@ -239,8 +241,15 @@ class TestAgainstTheRealApp(unittest.TestCase):
 
 
 class TestOpenMode(unittest.TestCase):
-    def test_no_tokens_installs_no_middleware(self):
-        self.assertEqual(sv.http_middleware([]), [])
+    def test_no_tokens_installs_a_pass_through(self):
+        # installed either way: the tool middleware refuses a request that carries no stamp, and
+        # with no token set the gate stamps every request with full rights and refuses nothing
+        mw = sv.http_middleware([])
+        self.assertEqual(len(mw), 1)
+        for method, path in ROUTES:
+            s = call([], method=method, path=path)
+            self.assertTrue(s.reached, path)
+            self.assertEqual(s.messages, [])
 
     def test_tokens_install_exactly_one(self):
         mw = sv.http_middleware([TOKEN])
@@ -250,8 +259,9 @@ class TestOpenMode(unittest.TestCase):
     def test_the_warning_names_every_exposed_surface(self):
         from kovault_mcp import main
         lines = []
-        main.logging.getLogger("kovault_mcp").warning = lambda m, *a: lines.append(str(m) % a if a else str(m))
-        main._warn_if_open([], Config())
+        with mock.patch.object(main.logging.getLogger("kovault_mcp"), "warning",
+                               lambda m, *a: lines.append(str(m) % a if a else str(m))):
+            main._warn_if_open([], Config())
         text = "\n".join(lines)
         for surface in ("/mcp", "/export", "/relocate-sources", "/page-meta", "/debug-log"):
             self.assertIn(surface, text)
@@ -261,8 +271,9 @@ class TestOpenMode(unittest.TestCase):
     def test_the_warning_is_silent_when_a_token_is_set(self):
         from kovault_mcp import main
         lines = []
-        main.logging.getLogger("kovault_mcp").warning = lambda m, *a: lines.append(m)
-        main._warn_if_open([TOKEN], Config())
+        with mock.patch.object(main.logging.getLogger("kovault_mcp"), "warning",
+                               lambda m, *a: lines.append(m)):
+            main._warn_if_open([TOKEN], Config())
         self.assertEqual(lines, [])
 
 
