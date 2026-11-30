@@ -27,6 +27,8 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
   `members="full"|"ids"|"count"` to force the roster's shape instead of the default size threshold.
 - **Exact lists / counts:** `lookup(filters=[{column, op, value}], count=true)` (precise mode) for
   deterministic audits and aggregates, instead of `rows` / `sql`.
+- **`groups_include`** filters in precise mode too, so a group scoped count no longer returns the
+  whole table. If an include resolves to no group, both modes return nothing.
 - **`fetch` before editing** a page/chunk, so edits build on current content.
 - **Superseding a page:** write the new one, then set the old page's `lifecycle: archived`.
 - **`group`** related work into projects / topics / areas, loose and flexible (a topic can
@@ -52,7 +54,11 @@ at SessionStart; `AGENTS.md` is the same content for non-Claude runtimes.
   (source ids). Each also takes a delta instead: `blockers_add:`/`blockers_remove:`,
   `members_add:`/`members_remove:`, `sources_add:`/`sources_remove:` touch only the named ids
   (adding one member to a 142-member group is one line). A block carrying both the full roster
-  and a delta for the same junction is an error.
+  and a delta for the same junction is an error. Bracketed lists work, e.g. `members_add: [a, b, c]`,
+  and a roster entry that yields no id is reported in the write result instead of being dropped.
+- **Text after the closing fence is stored only for pages and headers.** For a task, decision,
+  source or group block it is not stored: put the text in the `description:` frontmatter field.
+  The write reports it when you do.
 - **Fire-and-forget:** usually a few seconds before a new/updated row is searchable via `lookup`,
   but minutes for a long chunk on a slow embedder. `fetch` by id
   is instant. To confirm a write immediately, `fetch` the id — do not `lookup`. Each block commits
