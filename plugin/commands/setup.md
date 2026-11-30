@@ -120,18 +120,18 @@ working rules come from the server (the resource `kovault://rules`).
 }
 ```
 
-Register the MCP server (username goes in a header — the model never sets identity):
+Register the MCP server with the bundled script, after the config file is written. It reads the
+config, registers Kovault for every folder (user scope), sends the token only when there is one, and
+puts the username in a header, so the model never sets identity:
 
 ```
-claude mcp add --transport http kovault "<endpoint>" \
-  --header "Authorization: Bearer <token>" \
-  --header "X-Kovault-User: <username>" --header "X-Kovault-Actor: ai"
+"$(command -v python3 || command -v python)" "${CLAUDE_PLUGIN_ROOT}/scripts/kovault_register_mcp.py"
 ```
 
-Drop the `Authorization` header only if there is genuinely no token.
+Report its one line summary. `/kovault:settings` uses the same script, so both register the same way.
 
 **Connected but zero tools?** That is not a broken install. Claude Code reads its MCP
-configuration once, at session start; the `claude mcp add` above just wrote that configuration
+configuration once, at session start; the registration above just wrote that configuration
 into a session that was already running, so this session has no way to see the new tools until
 it re-reads its config. If Kovault now shows as connected but exposes no tools, restart the
 session (or start a new one) — step 7 below will then work on the first try.
