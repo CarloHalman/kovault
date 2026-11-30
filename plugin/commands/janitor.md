@@ -19,6 +19,9 @@ Run Kovault maintenance via the Kovault `janitor` MCP tool, passing whatever fla
   the embed worker gave up on, because they still match that condition. It runs inside the call and
   walks every matching row one after another, without the worker's give up logic, so it can be
   slow or stop at a row that cannot be embedded. That row needs an edit, a split or a shorter text.
+- **`-relink`** → re-resolve wikilinks over all live rows, so forward references become graph
+  edges once their targets exist.
+- **`-normalize-people`** → collapse differences in casing in the people fields.
 
 There is no delete flag — nothing is ever hard-deleted; trash is the terminal state. After
 the run, summarise the returned report and counts for the user.
