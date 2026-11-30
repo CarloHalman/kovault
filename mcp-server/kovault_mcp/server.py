@@ -1242,6 +1242,7 @@ def fetch(
         Omit to keep today's behaviour (labels under 25 members, ids-only above). `columns=
         ["-members"]` drops the roster entirely first; combined with that, `members` has nothing
         left to act on and is a no-op."""
+    members = _norm_table(members)       # a double-encoding client sends '"full"' (issue 83)
     if members not in (None, "full", "ids", "count"):
         return f"(fetch: members must be 'full', 'ids' or 'count' — got {members!r})"
     parts: list[str] = []
