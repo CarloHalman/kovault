@@ -1,17 +1,13 @@
 #!/usr/bin/env python3
 """SessionStart hook.
 
-Checks the MCP endpoint is reachable and injects the local config (username/nickname +
-update mode) into context, before the model does any work. The working rules come from the
-server, so no CLAUDE.md is loaded from the vault folder. Stdlib only — runs in the user's
-environment (Windows/macOS/Linux).
+Injects the local config (username/nickname + update mode) into context, before the model does
+any work. The working rules come from the server, so no CLAUDE.md is loaded from the vault
+folder. Stdlib only — runs in the user's environment (Windows/macOS/Linux).
 """
 import json
-import socket
 import sys
-import time
 from pathlib import Path
-from urllib.parse import urlparse
 
 CONFIG = Path.home() / ".kovault" / "config.json"
 # Written once the old vault rules files have been dealt with, so it happens only once.
@@ -46,29 +42,6 @@ def retire_rules_files(vault_path: str, marker: Path = RETIRED_MARKER) -> None:
         pass
 
 
-# Seconds to wait before each retry. The server can need about 17 seconds after a cold boot to
-# bind its port, so the probe tries at t=0, 1, 3, 7, 13 and 25 seconds, then warns.
-RETRY_DELAYS = (1, 2, 4, 6, 12)
-
-
-def reachable(endpoint: str) -> bool:
-    try:
-        u = urlparse(endpoint)
-        port = u.port or (443 if u.scheme == "https" else 80)
-        host = u.hostname
-    except Exception:
-        return False
-    for delay in (0,) + RETRY_DELAYS:
-        if delay:
-            time.sleep(delay)
-        try:
-            with socket.create_connection((host, port), timeout=2):
-                return True
-        except Exception:
-            continue
-    return False
-
-
 def main() -> None:
     try:
         json.load(sys.stdin)                       # consume hook input (unused)
@@ -88,9 +61,6 @@ def main() -> None:
                 "agreed/completed work to tasks, durable facts to pages, sources to sources. "
                 "Lookup first (dedupe), fetch before edit, group new pages. End of message: report "
                 "one line per write, format <action> - <title> <table>. Nothing to save: skip.")
-        endpoint = cfg.get("endpoint")
-        if endpoint and not reachable(endpoint):
-            lines.append(f"WARNING: Kovault MCP endpoint {endpoint} is not reachable — check the server.")
         vault_path = cfg.get("vault_path")
         if vault_path:
             retire_rules_files(vault_path)
