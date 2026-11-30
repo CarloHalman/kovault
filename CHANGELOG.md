@@ -36,8 +36,9 @@ history follows below, plugin first.
 - A bare janitor run checks the embedder: whether it answers and whether its vector width fits the
   database. The janitor's new `embedding` argument changes the embedding setting after the same
   check, for a token with the `sql` right only. Setup uses both instead of SQL.
-- The vault `CLAUDE.md` that the old plugin wrote is renamed to `CLAUDE.md.bak` once, so it no longer
-  repeats the rules.
+- The vault `CLAUDE.md` and `AGENTS.md` that the old plugin wrote are renamed to `CLAUDE.md.bak` and
+  `AGENTS.md.bak` once, so they no longer repeat the rules. Only a file that starts with the old
+  rules heading is renamed; one the user wrote is left alone.
 - `write` warns about likely mistakes and hints at the key you probably meant.
 - `fetch` shows chunk ids next to headings.
 - Several tokens, each with its own read, write and sql rights.

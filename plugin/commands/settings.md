@@ -7,9 +7,15 @@ Change the user's **local** Kovault config (per-user, on this machine).
 
 1. Read `~/.kovault/config.json`. Show the current values (include `debug`, default off).
 2. Apply whatever the user asked to change in `$ARGUMENTS` (username, nickname, update mode,
-   endpoint, vault_path, `debug`). Write the file back.
-3. If `username` or `endpoint` changed, re-register the MCP server — one script call, after the
-   config file is written:
+   endpoint, `auth_token`, vault_path, `debug`). Write the file back.
+   To move the Kovault folder itself, run the relocate script instead of editing vault_path:
+   `-move <path>` moves the folder and rewrites the source references in the vault, `-new <path>`
+   starts an empty folder and leaves the old one. Both update the config.
+   ```
+   "$(command -v python3 || command -v python)" "${CLAUDE_PLUGIN_ROOT}/scripts/kovault_relocate.py" -move <path>
+   ```
+3. If `username`, `endpoint` or `auth_token` changed, re-register the MCP server, one script call
+   after the config file is written:
    ```
    "$(command -v python3 || command -v python)" "${CLAUDE_PLUGIN_ROOT}/scripts/kovault_register_mcp.py"
    ```

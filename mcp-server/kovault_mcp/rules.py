@@ -178,7 +178,7 @@ From the server (always available):
 
 From the Kovault plugin (it needs the local disk or the shell):
 - /kovault:setup: first run. Point the plugin at the MCP endpoint and set your local config (username, nickname, update mode, Kovault folder).
-- /kovault:settings: change your local config any time (username, nickname, update mode).
+- /kovault:settings: change your local config any time (username, nickname, update mode, endpoint, token, Kovault folder, debug).
 - /kovault:export: download Kovault to a folder as an OKF markdown bundle (no AI, no context bloat).
 
 Also remind them how knowledge is reached: you never write SQL. You use the Kovault MCP tools `lookup` (hybrid search), `fetch`, `snippet`, `write` (create, update and trash every entity) and `rows` (backup only). Always `lookup` before answering and `fetch` before editing. The full rules are the resource kovault://rules.

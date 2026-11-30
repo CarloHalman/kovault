@@ -62,7 +62,7 @@ searchable, which proves the server, the database and the embedder work together
 Plugin commands:
 
 - `/kovault:setup`: first run. Points the plugin at the MCP endpoint and writes the local config.
-- `/kovault:settings`: change the local config (username, nickname, update mode, debug).
+- `/kovault:settings`: change the local config (username, nickname, update mode, endpoint, token, Kovault folder, debug).
 - `/kovault:export`: download the vault to a folder as an OKF markdown bundle, without AI.
 
 Server commands (served by the Kovault server, so they work in any MCP client):
@@ -183,11 +183,14 @@ The server reads the `X-Kovault-User` and `X-Kovault-Actor` HTTP headers, which
 ## Configuration
 
 - Plugin: `~/.kovault/config.json`, written by `/kovault:setup` and changed with
-  `/kovault:settings`. It holds the endpoint, your username and nickname, the update mode and the
-  access token.
+  `/kovault:settings`. It holds the endpoint, your username and nickname, the update mode, the
+  access token, the Kovault folder and the local debug flag.
 - Server ports: `KOVAULT_BIND` in `docker/.env` (default `127.0.0.1`).
 - Server secrets: `docker/secrets/kovault_db_password.txt` and
-  `docker/secrets/kovault_auth_token.txt`. Never tracked.
+  `docker/secrets/kovault_auth_token.txt`. Never tracked. The token in that file has every right.
+- More tokens: `KOVAULT_TOKEN_LIST` in `docker/.env`, one `label rights token` entry each, rights
+  `read`, `write` and `sql`. See `docker/.env.example` and
+  [`mcp-server/README.md`](mcp-server/README.md#tokens).
 - Embedding and worker: the `embedding` and `embed_worker` rows of the `settings` table, see
   [`embedding/README.md`](embedding/README.md). Change `embedding` (endpoint, model, dims and
   `embedding.timeout`, the seconds one embed request may take, default 300) with the `janitor` tool's
