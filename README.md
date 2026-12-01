@@ -24,7 +24,8 @@ git clone https://github.com/CarloHalman/kovault
 cd kovault
 docker network create kovault-net
 cd embedding
-docker compose up -d
+docker compose up -d    # runs on the CPU; with an NVIDIA GPU use the next line instead
+# docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
 docker compose exec embedding ollama pull qwen3-embedding:0.6b
 cd ../docker
 openssl rand -base64 32 > secrets/kovault_db_password.txt
@@ -33,8 +34,10 @@ cp .env.example .env
 docker compose up --build -d
 ```
 
-The `embedding` commands start the bundled embedder. Setup needs it to confirm that search works. To use
-your own, see [Server install](docs/server-install.md#3-embedding). The first start downloads the
+The `embedding` commands start the bundled embedder. Setup needs it to confirm that search works. It
+runs on the CPU by default. With an NVIDIA GPU and the NVIDIA Container Toolkit, start it with the GPU
+file instead, as the commented line shows, and keep both `-f` flags on every later `docker compose`
+command in `embedding/`, or the next `up -d` moves it back to the CPU. To use your own, see [Server install](docs/server-install.md#3-embedding). The first start downloads the
 Ollama image (about 3.4 GB), the embedding model `qwen3-embedding:0.6b` (about 0.6 GB), the database
 image (about 0.4 GB) and the base of the server image (about 0.1 GB). Then in Claude Code:
 
