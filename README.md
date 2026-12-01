@@ -34,7 +34,9 @@ docker compose up --build -d
 ```
 
 The `embedding` commands start the bundled embedder. Setup needs it to confirm that search works. To use
-your own, see [Server install](docs/server-install.md#3-embedding). Then in Claude Code:
+your own, see [Server install](docs/server-install.md#3-embedding). The first start downloads the
+Ollama image (about 3.4 GB), the embedding model `qwen3-embedding:0.6b` (about 0.6 GB), the database
+image (about 0.4 GB) and the base of the server image (about 0.1 GB). Then in Claude Code:
 
 ```
 /plugin marketplace add https://raw.githubusercontent.com/CarloHalman/kovault/main/.claude-plugin/marketplace.json

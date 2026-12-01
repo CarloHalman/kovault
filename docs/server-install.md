@@ -8,6 +8,10 @@ changed entries. Users' plugins only talk to its HTTP endpoint. The server comma
 
 ## Prerequisites
 
+The first start downloads the Ollama image (about 3.4 GB), the embedding model
+`qwen3-embedding:0.6b` (about 0.6 GB), the database image (about 0.4 GB) and the base of the server
+image (about 0.1 GB). With your own embedding endpoint, the first two are not needed.
+
 - Docker and Docker Compose.
 - An embedding endpoint reachable from the `kovault-mcp` container, OpenAI compatible
   `/v1/embeddings`, with a model whose width you choose at install (step 3). Use the bundled
