@@ -23,15 +23,18 @@ On the machine that runs the server, with Docker and Docker Compose:
 git clone https://github.com/CarloHalman/kovault
 cd kovault
 docker network create kovault-net
-cd docker
+cd embedding
+docker compose up -d
+docker compose exec embedding ollama pull qwen3-embedding:0.6b
+cd ../docker
 openssl rand -base64 32 > secrets/kovault_db_password.txt
 openssl rand -base64 32 > secrets/kovault_auth_token.txt
 cp .env.example .env
 docker compose up --build -d
 ```
 
-The server also needs an embedding endpoint: see [Server install](docs/server-install.md#3-embedding).
-Then in Claude Code:
+The `embedding` commands start the bundled embedder. Setup needs it to confirm that search works. To use
+your own, see [Server install](docs/server-install.md#3-embedding). Then in Claude Code:
 
 ```
 /plugin marketplace add https://raw.githubusercontent.com/CarloHalman/kovault/main/.claude-plugin/marketplace.json

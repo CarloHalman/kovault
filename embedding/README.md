@@ -15,7 +15,8 @@ vector columns at the width set in `docker/.env` (`KOVAULT_EMBED_DIMS`, default 
 gives you a vault that accepts writes and never becomes searchable: the embed worker gives up on
 each row and writes the failure to `janitor_reports`. A bare `/mcp__kovault__janitor` run catches it
 earlier: it asks the endpoint for one vector and reports its width against the columns. A bigger
-model buys discrimination on paraphrase heavy queries, not speed.
+model buys discrimination on paraphrase heavy queries, not speed. The width can be at most 4000:
+the install refuses more, because the vector index cannot hold wider vectors.
 
 ## Option A — an endpoint you already run
 
@@ -24,6 +25,9 @@ Any `/v1/embeddings` server. Put its URL in the `embedding` setting (see Point K
 `http://host.docker.internal:11434` for something on this host, or a normal URL for another box.
 
 ## Option B — the bundled service
+
+The quick start in the main README runs these commands. Setup's check that a new entry becomes
+searchable fails without a working embedder, so start one before `/kovault:setup`.
 
 ```bash
 docker network create kovault-net   # once, shared with the kovault project — see ../README.md
