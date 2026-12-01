@@ -1,6 +1,5 @@
 """#165: the hook commands fall back to `python` when there is no `python3` on the path."""
 import json
-import os
 import subprocess
 import sys
 import tempfile
