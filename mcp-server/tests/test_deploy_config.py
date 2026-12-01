@@ -1,4 +1,4 @@
-"""B1: the deployment shape, checked against the files that define it.
+"""The deployment shape, checked against the files that define it.
 
 Config drift is invisible until it costs a day. `http://embedding:8080` sat in DEFAULT_SETTINGS
 for months pointing at nothing, and a severed embedder never raises — the worker treats it as a

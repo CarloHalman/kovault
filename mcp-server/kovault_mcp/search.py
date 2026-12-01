@@ -16,7 +16,7 @@ from collections import defaultdict
 
 
 def normalize_term(s: str | None) -> str:
-    r"""Normalize a title/query for the trigram arm (F2): strip diacritics, drop hyphens/whitespace,
+    r"""Normalize a title/query for the trigram arm: strip diacritics, drop hyphens/whitespace,
     lowercase. Mirrors the SQL generated column
     `lower(f_unaccent(regexp_replace(col,'[-\s]+','','g')))` so a query term matches the stored
     normalized form (Foo-drawing / foo drawing / Foodrawing -> foodrawing; Foo-Viewer -> fooviewer)."""
@@ -25,7 +25,7 @@ def normalize_term(s: str | None) -> str:
     return re.sub(r"[-\s]+", "", s).lower()
 
 # ---------------------------------------------------------------------------------------
-# Plain-string query parsing (F5): "Search for: X, Exclude: Y" -> (include, exclude) terms.
+# Plain-string query parsing: "Search for: X, Exclude: Y" -> (include, exclude) terms.
 # ---------------------------------------------------------------------------------------
 
 # tiny stopword set — common function words that add noise, not signal, to keyword/vector arms.
@@ -159,7 +159,7 @@ def aggregate_page_signal(
 
 
 # ---------------------------------------------------------------------------------------
-# Graph traversal — recursive CTE over `links`, undirected, <= 3 hops (BUILD.md B5).
+# Graph traversal — recursive CTE over `links`, undirected, <= 3 hops.
 #
 # `edges` symmetrises `links` (a non-recursive CTE) so the recursive term references the
 # working table exactly once — the form Postgres allows. `anchors` = headers whose title

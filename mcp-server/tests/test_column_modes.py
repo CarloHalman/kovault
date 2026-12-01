@@ -1,4 +1,4 @@
-"""I1: three column modes on `fetch` and precise `lookup`.
+"""Three column modes on `fetch` and precise `lookup`.
 
 The mode is applied by filtering the row dict BEFORE it reaches the renderer — the renderer is
 driven by row.keys(), so a filtered row already IS a column mode. These tests drive the real
@@ -188,7 +188,7 @@ class TestPrecise(Case):
                                columns=["title", "status"])
         self.assertIn("SELECT title, status, id FROM tasks", db.sql)
         self.assertIn("title | status | id", out)
-        self.assertIn(f"ship | todo | {TID[:8]}", out)     # id stays short in an index (C1)
+        self.assertIn(f"ship | todo | {TID[:8]}", out)     # id stays short in an index
 
     def test_signed_adjusts_the_default(self):
         _, db = self.precise([], columns=["+custom_planned_start", "-description"])

@@ -1,5 +1,5 @@
-"""Column reflection and its three consumers — A4 length validation, A5 array-aware filters,
-I1 deny list. The reflection itself is a cached DB read, so it is stubbed; everything downstream
+"""Column reflection and its three consumers: length validation, array-aware filters and
+the deny list. The reflection itself is a cached DB read, so it is stubbed; everything downstream
 of it is the real code path.
 """
 import unittest
@@ -25,7 +25,7 @@ SCHEMA = {
     "tasks": {
         "id": _col("uuid"), "title": _col(max_len=64), "description": _col(max_len=1024),
         "scope": _col(max_len=16), "responsible": _col("ARRAY", max_len=64, is_array=True),
-        # both are data_type 'USER-DEFINED'; only udt tells the enum from the vector (A6)
+        # both are data_type 'USER-DEFINED'; only udt tells the enum from the vector
         "status": _col("USER-DEFINED", udt="task_status"),
         "embedding": _col("USER-DEFINED", udt="halfvec"),
         "title_norm": _col("text", is_generated=True),
@@ -91,7 +91,7 @@ class TestLengthAndDeny(ReflectionCase):
 class TestWriteBoundary(ReflectionCase):
     """The acceptance message, end to end through `write`. Every block here is invalid, so phase 1
     reports them all without opening a connection (a valid sibling WOULD be written — see
-    test_write_batch, A1)."""
+    test_write_batch)."""
 
     def setUp(self):
         super().setUp()
@@ -122,7 +122,7 @@ class TestWriteBoundary(ReflectionCase):
 
 
 class TestPreciseStatusColumn(ReflectionCase):
-    """E2: a group in `lookup` shows its status. Driven off the reflection, so any table with a
+    """A group in `lookup` shows its status. Driven off the reflection, so any table with a
     status column gets the column — no per-table list to keep in step."""
 
     class DB:
@@ -146,7 +146,7 @@ class TestPreciseStatusColumn(ReflectionCase):
     def test_groups_show_status(self):
         out, db = self._precise("groups", [{"id": PID, "label": "Migration", "disp": "d",
                                             "status": "active"}])
-        self.assertIn("label | summary | status | id", out)   # title first, id last (C1)
+        self.assertIn("label | summary | status | id", out)   # title first, id last
         self.assertIn("Migration | d | active |", out)
         self.assertIn("SELECT id, name AS label, description AS disp, status", db.sql)
 
@@ -192,7 +192,7 @@ if __name__ == "__main__":
 
 
 class TestRowsExcludesVectors(ReflectionCase):
-    """A6: `rows` must never SELECT *. One embedded chunk serialises its halfvec(4000) to ~13k
+    """`rows` must never SELECT *. One embedded chunk serialises its halfvec(4000) to ~13k
     tokens and the default limit is 50, so a single call could return ~650k tokens."""
 
     class DB:

@@ -1,6 +1,6 @@
-"""E6+E7: _task_gap_warns, the one warning pass alongside _similar_task_warn on a task insert.
+"""_task_gap_warns, the one warning pass alongside _similar_task_warn on a task insert.
 Warns only, never blocks. Direct unit tests drive it with a minimal fake cursor (no DB); one
-integration test goes through the real `write()` batch path to confirm the warnings survive A1's
+integration test goes through the real `write()` batch path to confirm the warnings survive the
 per-block rendering (indented continuation lines, never mistaken for `(error: ...)`).
 """
 import unittest
@@ -28,7 +28,7 @@ class FakeHintCursor:
         return [self.hit] if self.hit else []
 
 
-class TestE6UnlinkedDescription(unittest.TestCase):
+class TestUnlinkedDescription(unittest.TestCase):
     def test_no_reference_and_a_hit_warns_naming_it(self):
         cur = FakeHintCursor({"kind": "page", "id": PID, "title": "Deploy Guide", "sim": 0.42})
         warns = sv._task_gap_warns(cur, {"title": "fix deploy", "description": "just do it"})
@@ -60,7 +60,7 @@ class TestE6UnlinkedDescription(unittest.TestCase):
         self.assertEqual(cur.sql, [])
 
 
-class TestE7UnplannedOwner(unittest.TestCase):
+class TestUnplannedOwner(unittest.TestCase):
     def test_planned_without_responsible_warns(self):
         for extra in ({"deadline": "2026-08-01"}, {"scope": "2 weeks"}, {"priority": "high"}):
             cur = FakeHintCursor(None)
@@ -137,11 +137,11 @@ class TestWarningsSurviveWrite(unittest.TestCase):
         sv._COLS_CACHE.pop("tasks", None)
         sv._DB = self._db
 
-    def test_planned_task_inserts_with_the_e7_warning_not_an_error(self):
-        # no responsible + a deadline (E7). Description carries a link so E6's probe never runs —
+    def test_planned_task_inserts_with_the_unowned_warning_not_an_error(self):
+        # no responsible + a deadline. Description carries a link so the unlinked probe never runs —
         # FakeCursor.fetchone always returns a bare {"id": ...} (what _new_entity/_target_live
-        # need), which isn't shaped like an E6 hit; the point here is only that a warning line
-        # survives A1's per-block rendering without being read as a failure.
+        # need), which isn't shaped like an unlinked hit; the point here is only that a warning line
+        # survives the per-block rendering without being read as a failure.
         cur = FakeCursor()
         sv._DB = FakeDB(cur)
         block = (f"---\ntype: task\ntitle: ship it\ndescription: see [it](task:{DID})\n"

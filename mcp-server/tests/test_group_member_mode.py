@@ -1,4 +1,4 @@
-"""C2: fetch(members=...) forces a group's roster shape instead of the size threshold deciding it.
+"""`fetch(members=...)` forces a group's roster shape instead of the size threshold deciding it.
 
 'full' = labels, 'ids' = ids only, 'count' = just the number (no roster at all), absent = today's
 _GROUP_IDS_ONLY_MAX threshold, byte-identical. The trap: `members:` is a reconciled junction

@@ -7,7 +7,7 @@ is appended separately by the update path. Runs inside the caller's transaction 
 `changes` is normally just the written fields. A change the SERVER made on the caller's behalf
 also records WHY, as a flat key alongside them, so the log can be queried for it later:
 
-    {"lifecycle": "archived", "cascaded_from_group": "<uuid>"}   E4, group archive cascade
+    {"lifecycle": "archived", "cascaded_from_group": "<uuid>"}   group archive cascade
 
 Flat rather than nested because the query that matters is an equality test on one key
 (`changes->>'cascaded_from_group' = …`); keep new reason-keys flat for the same reason. The row's

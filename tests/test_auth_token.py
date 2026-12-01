@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""B2 client side: the Python HTTP callers send `Authorization: Bearer <token>` when
+"""Client side of the bearer token: the Python HTTP callers send `Authorization: Bearer <token>` when
 ~/.kovault/config.json has `auth_token`, send nothing when it does not (the silent upgrade path),
 and never leak the token anywhere on a 401 — no output, no stderr, no exception message.
 

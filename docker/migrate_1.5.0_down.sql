@@ -4,32 +4,32 @@
 --   psql "$KOVAULT_DSN" -f migrate_1.5.0_down.sql
 --
 -- UNRECOVERABLE DATA (read before running):
---   - E1: the ~35 tasks.scope rows the up-migration nulled (the old silent 'minutes' default) do
+--   - scope: the ~35 tasks.scope rows the up-migration nulled (the old silent 'minutes' default) do
 --     NOT come back as 'minutes' — nothing distinguishes them from a task whose scope was always
 --     unset. They stay NULL.
---   - E1: any scope value written after the 1.5.0 upgrade that is not one of the old task_scope
+--   - scope: any scope value written after the 1.5.0 upgrade that is not one of the old task_scope
 --     labels ('minutes','hours','days','weeks') cannot cast back into that enum. This migration
 --     blanks those values to NULL before converting the column back — see the UPDATE below. That
 --     freeform text (e.g. "1 sprint") is lost.
---   - E2: groups.status has no pre-1.5.0 equivalent, so every value ever written to it is simply
+--   - group status: groups.status has no pre-1.5.0 equivalent, so every value ever written to it is simply
 --     dropped along with the column.
---   - E3: the hot/warm/cold distinction is GONE. 1.5.0 collapsed all three into lifecycle='live',
+--   - lifecycle: the hot/warm/cold distinction is GONE. 1.5.0 collapsed all three into lifecycle='live',
 --     so every live page comes back as 'hot' — the single value the old column defaulted to.
 --     Nothing is lost permanently: hot/warm/cold was always derived from page age, so the
 --     pre-1.5.0 server's `/janitor -freshness` recomputes the buckets on its first run.
---   - E3: lifecycle on headers/tasks/decisions/sources is dropped with the column — the old shape
+--   - lifecycle: lifecycle on headers/tasks/decisions/sources is dropped with the column — the old shape
 --     has no lifecycle for them at all, so an archived or static task/source/decision/chunk comes
 --     back indistinguishable from a live one.
---   - E3: pages/groups trashed_at is dropped. A trashed page maps back to freshness='trashed'. A
+--   - lifecycle: pages/groups trashed_at is dropped. A trashed page maps back to freshness='trashed'. A
 --     trashed GROUP comes back as archived_at (the old shape has no group trash state, only
 --     archive), and archived_at is stamped now() — the original archive time was never carried
 --     forward by the up-migration.
---   - E3: the freshness_days / freshness_auto settings rows the up-migration deleted are NOT
+--   - lifecycle: the freshness_days / freshness_auto settings rows the up-migration deleted are NOT
 --     restored here; 02-init.sql's defaults (and db.py's fallbacks) reseed them on the old server.
 
 BEGIN;
 
--- ==================== E1: scope becomes freeform (down) ====================
+-- ==================== Scope becomes freeform (down) ====================
 -- Recreate the enum first (guarded: CREATE TYPE has no IF NOT EXISTS).
 DO $$
 BEGIN
@@ -52,11 +52,11 @@ BEGIN
   END IF;
 END $$;
 
--- ==================== E2: groups.status (down) ====================
+-- ==================== Group status: groups.status (down) ====================
 ALTER TABLE groups DROP COLUMN IF EXISTS status;
 DROP TYPE IF EXISTS group_status;
 
--- ==================== E3: one lifecycle model (down) ====================
+-- ==================== One lifecycle model (down) ====================
 -- Restore the old shape: pages.freshness + groups.archived_at, and the two trigger functions the
 -- pre-1.5.0 server expects. Read the UNRECOVERABLE DATA notes in the header first.
 DO $$

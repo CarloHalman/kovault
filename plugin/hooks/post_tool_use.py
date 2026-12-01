@@ -98,7 +98,7 @@ def main() -> None:
         "assistant_text": assistant_text,
     }
     headers = {"Content-Type": "application/json"}
-    if cfg.get("auth_token"):        # B2: no token configured -> no header, silently (open mode)
+    if cfg.get("auth_token"):        # no token configured -> no header, silently (open mode)
         headers["Authorization"] = f"Bearer {cfg['auth_token']}"
     try:
         req = urllib.request.Request(

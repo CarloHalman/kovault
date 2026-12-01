@@ -52,7 +52,7 @@ def download_zip(endpoint: str, tables: list[str], wikilinks: bool, user: str | 
         qs["linked_to"] = linked_to
     url = base_url(endpoint) + "/export?" + urllib.parse.urlencode(qs)
     headers = {"X-Kovault-User": user or "script"}
-    if token:                                       # B2: no token configured -> no header, silently (open mode)
+    if token:                                       # no token configured -> no header, silently (open mode)
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=120) as r:

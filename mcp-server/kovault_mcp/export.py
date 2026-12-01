@@ -301,7 +301,7 @@ def resolve_scope_ids(dbx: Database, group: str | None = None,
     consumes. Returns None when nothing resolves (caller keeps its explicit ids / full scope)."""
     ids: list[str] = []
     if group:
-        live = "trashed_at IS NULL AND lifecycle <> 'archived'"   # E3, same predicate as lookup
+        live = "trashed_at IS NULL AND lifecycle <> 'archived'"   # same predicate as lookup
         row = (dbx.query_one(f"SELECT id FROM groups WHERE lower(name)=lower(%s) AND {live} "
                              "ORDER BY created_at LIMIT 1", (group,))
                or dbx.query_one(f"SELECT id FROM groups WHERE name ILIKE %s AND {live} "

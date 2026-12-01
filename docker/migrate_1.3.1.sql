@@ -7,12 +7,12 @@
 
 BEGIN;
 
--- ---- A3: group archive ----------------------------------------------------------------
+-- ---- Group archive ----------------------------------------------------------------
 -- groups gain an archived_at marker; the group tool's `archive`/`unarchive` action and
 -- `write trashed: true` write it, and default `group list` hides archived rows.
 ALTER TABLE groups ADD COLUMN IF NOT EXISTS archived_at timestamptz;
 
--- ---- A2: people normalization backfill ------------------------------------------------
+-- ---- People normalization backfill ------------------------------------------------
 -- Contributors was append-only, so case/spelling variants of one person baked in (e.g. user1/User1,
 -- user2/User2/User2K). Case-fold (lowercase, matching the write-boundary norm) + dedupe every
 -- person-bearing column. Same transform as `janitor -normalize-people`; run once here so the

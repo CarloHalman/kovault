@@ -1,4 +1,4 @@
-"""The updated_at rule (E3): a state-only write must bracket its UPDATE with the session flag the
+"""The updated_at rule: a state-only write must bracket its UPDATE with the session flag the
 set_updated_at() trigger reads, and a content write must not. Driven with a fake cursor — no DB.
 
 This is the one thing that silently rots: revert any of these call sites to a bare cur.execute()

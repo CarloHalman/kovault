@@ -1,4 +1,4 @@
-"""F1+F2: actionable near-duplicate group report (content overlap + name similarity), and the
+"""Actionable near-duplicate group report (content overlap + name similarity), and the
 capped orphan-task sample. Report only — no query here is anything but SELECT, so there is
 structurally nothing to mutate. The heavy lifting (Jaccard, trigram similarity, the numbered-series
 stem exclusion) runs in SQL and can't be exercised without a live DB; these tests pin the query

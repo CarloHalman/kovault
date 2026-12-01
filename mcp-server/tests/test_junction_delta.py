@@ -1,4 +1,4 @@
-"""D1: _sync_junction's delta mode (add_ids/remove_ids) beside its original full-roster mode.
+"""_sync_junction's delta mode (add_ids/remove_ids) beside its original full-roster mode.
 
 Driven with a minimal fake cursor that models one junction table in memory: fetchall() returns the
 live roster, INSERT/DELETE mutate it. No DB — this pins the set-diff logic itself.

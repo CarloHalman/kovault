@@ -1,4 +1,4 @@
-"""B2: bearer auth in front of every route, and the server-side gate on the raw `sql` tool.
+"""Bearer auth in front of every route, and the server-side gate on the raw `sql` tool.
 
 The middleware is driven as real ASGI — scope in, messages out — because "does an unauthenticated
 request actually get a 401" is the only question that matters here, and a mocked-out version of it

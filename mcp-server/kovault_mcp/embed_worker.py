@@ -1,4 +1,4 @@
-"""Background embedding worker (F6).
+"""Background embedding worker.
 
 Writes ack immediately with `embedded_at` left NULL; this daemon is the "waiting list": it drains
 the pending set (`embedded_at IS NULL OR embedded_at < updated_at`) oldest-first and writes the

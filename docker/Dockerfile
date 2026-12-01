@@ -1,8 +1,7 @@
 # kovault-db image — PostgreSQL 16 + pgvector + pg_search.
 #
-# Default path (BUILD.md B5 resolved to recursive-CTE graph, so no Apache AGE): base on
-# ParadeDB, which ships pg_search AND pgvector prebuilt — zero custom compile. This is the
-# "stock paradedb/paradedb, zero custom build" outcome noted in QUESTIONS.md A2.
+# Base on ParadeDB, which ships pg_search AND pgvector prebuilt, so nothing is compiled here. The
+# graph is a recursive CTE, so there is no Apache AGE.
 #
 # PIN THIS before production. Pick a tag built on Postgres 16 from https://hub.docker.com/r/paradedb/paradedb/tags
 FROM paradedb/paradedb:0.24.1-pg16

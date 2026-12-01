@@ -35,7 +35,7 @@ class Config:
 
     @property
     def auth_tokens(self) -> list[str]:
-        """Every token the server accepts (B2). Comma-separated so rotation needs no downtime: add
+        """Every token the server accepts. Comma-separated so rotation needs no downtime: add
         the new token, roll the clients over, then drop the old one. Read from the same
         env-or-secret-file pair as the DB password, so it is one mechanism, not two.
 

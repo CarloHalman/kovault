@@ -1,4 +1,4 @@
-"""E4: archiving a group cascades to the tasks it leaves with no live group.
+"""Archiving a group cascades to the tasks it leaves with no live group.
 
 The membership rule itself is one SQL statement — a fake cursor cannot execute it, so these tests
 pin the two things that CAN rot silently: the statement's live-home definition, and the write

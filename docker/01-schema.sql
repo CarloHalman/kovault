@@ -1,12 +1,12 @@
 -- Kovault database schema — PostgreSQL DDL (canonical)
 --
--- Target: PostgreSQL 16 + pgvector + pg_search. Apache AGE was dropped (BUILD.md B5) in
+-- Target: PostgreSQL 16 + pgvector + pg_search. Apache AGE was dropped in
 --   favour of a recursive CTE over `links` (≤3 hops == the hop-decay cap). To re-add AGE:
 --   uncomment the age lines here and in 02-init.sql, and switch the DB image (see README).
 -- Ids: gen_random_uuid() (PG16 built-in). Time-ordering comes from created_at, not the uuid.
 -- Container load order: 01-schema.sql (this file), then 02-init.sql (settings seed) — see docker-compose.yml.
 --
--- Lifecycle model (E3), identical on every content table (pages, headers, tasks, decisions,
+-- Lifecycle model, identical on every content table (pages, headers, tasks, decisions,
 -- sources, groups): `trashed_at` (null = live) is the ONE trash marker — nothing is ever
 -- hard-deleted — and `lifecycle` (live/archived/static) is the orthogonal state. Every trash,
 -- revive and lifecycle change logs an edits row and, being a state-only write, leaves
@@ -16,8 +16,8 @@
 CREATE EXTENSION IF NOT EXISTS vector;      -- pgvector (halfvec)
 CREATE EXTENSION IF NOT EXISTS pg_search;   -- BM25 full-text (needs shared_preload_libraries, see docker-compose.yml)
 CREATE EXTENSION IF NOT EXISTS pg_trgm;     -- trigram index for the graph anchor ILIKE (perf; stock contrib, bundled in paradedb)
-CREATE EXTENSION IF NOT EXISTS unaccent;    -- accent-folding for the normalized keyword arm (F2)
--- CREATE EXTENSION IF NOT EXISTS age;      -- graph engine — only if AGE is re-added (BUILD.md B5)
+CREATE EXTENSION IF NOT EXISTS unaccent;    -- accent-folding for the normalized keyword arm
+-- CREATE EXTENSION IF NOT EXISTS age;      -- graph engine — only if AGE is re-added
 
 -- IMMUTABLE unaccent wrapper: bare unaccent() is only STABLE, so it cannot be used in a generated
 -- column or expression index. Naming the dictionary explicitly makes it safe to mark IMMUTABLE.
@@ -46,9 +46,9 @@ CREATE TYPE change_operation AS ENUM ('insert', 'update', 'trash');   -- nothing
 CREATE TYPE actor_kind       AS ENUM ('self', 'ai', 'script');
 CREATE TYPE task_status      AS ENUM ('todo', 'doing', 'done');
 CREATE TYPE task_priority    AS ENUM ('low', 'medium', 'high', 'urgent');
-CREATE TYPE lifecycle_kind   AS ENUM ('live', 'archived', 'static');  -- E3: same on every content table
+CREATE TYPE lifecycle_kind   AS ENUM ('live', 'archived', 'static');  -- same on every content table
 CREATE TYPE group_types      AS ENUM ('project', 'topic', 'area');
-CREATE TYPE group_status     AS ENUM ('active', 'completed', 'idle');  -- nullable on groups; aimed at type: project (E2)
+CREATE TYPE group_status     AS ENUM ('active', 'completed', 'idle');  -- nullable on groups; aimed at type: project
 CREATE TYPE link_kind        AS ENUM ('page', 'header', 'task', 'decision', 'source');
 
 -- ---------------- Tables ----------------
@@ -63,13 +63,13 @@ CREATE TABLE groups (
   id           uuid          PRIMARY KEY DEFAULT gen_random_uuid(),
   created_at   timestamptz   NOT NULL DEFAULT now(),
   updated_at   timestamptz   NOT NULL DEFAULT now(),
-  trashed_at   timestamptz,                             -- null = live (E3)
-  lifecycle    lifecycle_kind NOT NULL DEFAULT 'live',  -- archived drops it from default lists (E3)
+  trashed_at   timestamptz,                             -- null = live
+  lifecycle    lifecycle_kind NOT NULL DEFAULT 'live',  -- archived drops it from default lists
   name         varchar(64)   NOT NULL,
   type         group_types   NOT NULL,                  -- loose, flexible categories
   description  varchar(512),
   participants varchar(64)[],
-  status       group_status                             -- nullable, no default; workflow state (E2), aimed at type: project
+  status       group_status                             -- nullable, no default; workflow state, aimed at type: project
 );
 
 CREATE TABLE group_links (
@@ -90,7 +90,7 @@ CREATE TABLE sources (
   reference         varchar(256) NOT NULL,               -- url, path
   sha256            char(64),                            -- ingest dedupe key
   summary           varchar(512),                        -- re-ingest dates appended here
-  title_norm        text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(title,''),'[-\s]+','','g')))) STORED,  -- F2 trigram
+  title_norm        text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(title,''),'[-\s]+','','g')))) STORED,  -- trigram
   summary_embedding halfvec(1024),                       -- embed: composed from row fields (embedding.md)
   embedded_at       timestamptz                          -- < updated_at → stale, /janitor -embed re-embeds
 );
@@ -105,7 +105,7 @@ CREATE TABLE decisions (
   description varchar(1024),
   decided_by  varchar(64),
   decided_at  timestamptz,
-  title_norm  text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(title,''),'[-\s]+','','g')))) STORED,  -- F2 trigram
+  title_norm  text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(title,''),'[-\s]+','','g')))) STORED,  -- trigram
   embedding   halfvec(1024),
   embedded_at timestamptz
 );
@@ -131,12 +131,12 @@ CREATE TABLE tasks (
   title       varchar(64)  NOT NULL,
   description varchar(1024),
   status      task_status   NOT NULL DEFAULT 'todo',
-  priority    task_priority,                             -- nullable (F4): unset != a deliberate 'medium'
-  scope       varchar(16),                               -- freeform (E1), nullable: no closed set, unset != a deliberate value
+  priority    task_priority,                             -- nullable: unset != a deliberate 'medium'
+  scope       varchar(16),                               -- freeform, nullable: no closed set, unset != a deliberate value
   deadline    timestamptz,
-  completed_at timestamptz,                              -- stamped by trigger when status -> done (F4)
+  completed_at timestamptz,                              -- stamped by trigger when status -> done
   responsible varchar(64)[],                             -- free names; may name people without Kovault access
-  title_norm  text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(title,''),'[-\s]+','','g')))) STORED,  -- F2 trigram
+  title_norm  text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(title,''),'[-\s]+','','g')))) STORED,  -- trigram
   embedding   halfvec(1024),
   embedded_at timestamptz
 );
@@ -152,8 +152,8 @@ CREATE TABLE pages (
   id           uuid           PRIMARY KEY REFERENCES entities(id) ON DELETE CASCADE,
   created_at   timestamptz    NOT NULL DEFAULT now(),
   updated_at   timestamptz    NOT NULL DEFAULT now(),
-  trashed_at   timestamptz,                              -- null = live (E3; was freshness='trashed')
-  lifecycle    lifecycle_kind NOT NULL DEFAULT 'live',   -- archived drops out of lookup (E3)
+  trashed_at   timestamptz,                              -- null = live; was freshness='trashed'
+  lifecycle    lifecycle_kind NOT NULL DEFAULT 'live',   -- archived drops out of lookup
   title        varchar(64)   NOT NULL,                  -- feeds every chunk's path + embedding
   summary      varchar(512),
   type         varchar(32),                              -- OKF-style: free descriptive value
@@ -173,7 +173,7 @@ CREATE TABLE headers (
   path        varchar(512),                              -- page.title > H1 > H2 > H3
   blurb       varchar(256),
   body        text,                                      -- markdown links in here become graph edges
-  title_norm  text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(title,''),'[-\s]+','','g')))) STORED,  -- F2 trigram
+  title_norm  text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(title,''),'[-\s]+','','g')))) STORED,  -- trigram
   blurb_norm  text GENERATED ALWAYS AS (lower(f_unaccent(regexp_replace(coalesce(blurb,''),'[-\s]+','','g')))) STORED,
   embedding   halfvec(1024),
   embedded_at timestamptz
@@ -254,7 +254,7 @@ CREATE INDEX ON headers   USING hnsw (embedding halfvec_cosine_ops);
 -- graph scoring flat as data grows (measured ~4x at 5.5k chunks).
 CREATE INDEX ON headers USING gin (title gin_trgm_ops);
 
--- Normalized-title trigram indexes for the fuzzy keyword arm (F2). The `%`/similarity() probes in
+-- Normalized-title trigram indexes for the fuzzy keyword arm. The `%`/similarity() probes in
 -- _trigram_hits use these; without them each is a seq-scan.
 -- Named explicitly to match migrate_1.3.0.sql. `CREATE INDEX ON` auto-names to *_title_norm_idx,
 -- so a FRESH install and a MIGRATED one ended up with different names for the same index, and a
@@ -274,10 +274,10 @@ CREATE INDEX ON sources   USING bm25 (id, title, summary, reference)  WITH (key_
 -- ---------------- Graph ----------------
 -- links is the durable edge store. Traversal is a recursive CTE over links (≤3 hops —
 -- matches the hop-decay cap); see ../mcp-server/kovault_mcp/search.py (GRAPH_BFS_SQL).
--- No AGE: identical scores at Kovault scale, no custom image, no projection sync (BUILD.md B5).
+-- No AGE: identical scores at Kovault scale, no custom image, no projection sync.
 
 -- ---------------- updated_at trigger ----------------
--- The updated_at rule (E3): a CONTENT write bumps updated_at; a STATE-ONLY write (trash, revive,
+-- The updated_at rule: a CONTENT write bumps updated_at; a STATE-ONLY write (trash, revive,
 -- lifecycle change, every janitor pass) must not — otherwise a state flip makes the row look
 -- "changed this week" and marks it embed-stale via `embedded_at < updated_at` (embed_worker.py).
 -- The writer declares its own intent with `SET LOCAL kovault.state_only = 'on'` around the
@@ -306,7 +306,7 @@ CREATE TRIGGER trg_sources_updated   BEFORE UPDATE ON sources   FOR EACH ROW EXE
 CREATE TRIGGER trg_groups_updated    BEFORE UPDATE ON groups    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_settings_updated  BEFORE UPDATE ON settings  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
--- Task completion stamp (F4): set completed_at when a task first reaches 'done'; clear it if the
+-- Task completion stamp: set completed_at when a task first reaches 'done'; clear it if the
 -- task is later reopened. Automates the "done on" timestamp without a planned_start/doing sweep.
 CREATE OR REPLACE FUNCTION set_task_completed_at() RETURNS trigger AS $$
 BEGIN

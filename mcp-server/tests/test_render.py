@@ -54,7 +54,7 @@ class TestRender(unittest.TestCase):
         ]
         out = r.render_page(page_row(), headers)
         self.assertIn("type: runbook", out)              # page frontmatter kept
-        self.assertIn("lifecycle: live", out)            # E3 state, replaces freshness
+        self.assertIn("lifecycle: live", out)            # lifecycle state, replaces freshness
         self.assertIn("trashed: \n", out)                # live page -> empty trash flag
         self.assertIn(f"id: {U}", out)
         self.assertIn("contributors: user1, user2", out)
@@ -68,7 +68,7 @@ class TestRender(unittest.TestCase):
         self.assertEqual(out.count("---"), 2)            # exactly one fenced block: the page's
 
     def test_standalone_chunk_carries_the_full_block(self):
-        # A3: a chunk fetch must show its state, and the block has to be writable straight back
+        # A chunk fetch must show its state, and the block has to be writable straight back
         out = r.render_chunk(header_row(), standalone=True)
         self.assertIn("type: header", out)
         self.assertIn("id: h2", out)
@@ -95,7 +95,7 @@ class TestRender(unittest.TestCase):
                             links=[("decision", U)], blocking=[f"{U} — ship it"])
         self.assertIn("type: task", out)
         self.assertIn(f"blockers: {U} — design", out)
-        self.assertIn(f"blocking: {U} — ship it", out)     # I4: the reverse edge
+        self.assertIn(f"blocking: {U} — ship it", out)     # the reverse edge
         self.assertIn(f"related: decision:{U}", out)
 
     def test_source_and_group(self):
@@ -109,8 +109,8 @@ class TestRender(unittest.TestCase):
         # members line holds ': ' (colon-space) so it must be quoted or the YAML block breaks
         self.assertIn(f'members: "page: {U} — Deploy"', out)
         self.assertIn("trashed: \n", out)                # live group -> empty trash flag
-        self.assertIn("lifecycle: live", out)            # E3 state, replaces archived_at
-        self.assertIn("status: active", out)             # E2: group workflow status
+        self.assertIn("lifecycle: live", out)            # lifecycle state, replaces archived_at
+        self.assertIn("status: active", out)             # group workflow status
         out = r.render_group(group_row(lifecycle="archived", trashed_at=datetime(2026, 3, 1)))
         self.assertIn("lifecycle: archived", out)
         self.assertIn("trashed: true", out)              # a flag, not a date (the edits log has when)

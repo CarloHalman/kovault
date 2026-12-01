@@ -40,7 +40,7 @@ def main() -> None:
                 "exists in the pre-1.5.0 freshness schema.")
     except Exception:
         pass
-    if os.getenv("KOVAULT_EMBED_WORKER", "1") != "0":     # background embedding drain (F6)
+    if os.getenv("KOVAULT_EMBED_WORKER", "1") != "0":     # background embedding drain
         s = server.db().settings().get("embed_worker") or {}
         if s.get("enabled", True):
             embed_worker.start(server.db(), server._embedder,

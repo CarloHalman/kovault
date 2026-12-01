@@ -1,4 +1,4 @@
-"""D3/D4: one canonical person form, shared by _identity, the write boundary and the janitor."""
+"""One canonical person form, shared by _identity, the write boundary and the janitor."""
 import os
 import unittest
 from datetime import datetime

@@ -1,7 +1,7 @@
 -- Second init script (runs after 01-schema.sql on first boot). Seeds server settings.
 -- Admin-tunable later via SQL or a future admin flow.
 
--- Graph — ONLY if Apache AGE is re-added (BUILD.md B5; default build uses a recursive CTE):
+-- Graph — ONLY if Apache AGE is re-added (the default build uses a recursive CTE):
 -- LOAD 'age';
 -- SET search_path = ag_catalog, "$user", public;
 -- SELECT create_graph('kovault');   -- projected from links
@@ -28,7 +28,7 @@ INSERT INTO settings (key, value) VALUES
   -- `enabled` and `poll_seconds` work. `batch` and `max_retries` are still stored but do nothing:
   -- the worker sends one row per request.
   ('embed_worker',   '{"enabled": true, "poll_seconds": 3, "batch": 8, "max_retries": 3}'),
-  -- Server-side gate for the raw `sql` tool (B2). OFF by default: it is a debugging
+  -- Server-side gate for the raw `sql` tool. OFF by default: it is a debugging
   -- aid, and the gate has to live here rather than in a client hook a non-plugin caller skips.
   ('debug',          'false')
 ON CONFLICT (key) DO NOTHING;

@@ -8,7 +8,7 @@
 
 BEGIN;
 
--- ---- F4: task model -------------------------------------------------------------------
+-- ---- Task model -------------------------------------------------------------------
 -- scope/priority become nullable (an unset field must be distinguishable from a deliberate choice).
 ALTER TABLE tasks ALTER COLUMN priority DROP NOT NULL;
 ALTER TABLE tasks ALTER COLUMN priority DROP DEFAULT;
@@ -34,7 +34,7 @@ DROP TRIGGER IF EXISTS trg_tasks_completed ON tasks;
 CREATE TRIGGER trg_tasks_completed BEFORE INSERT OR UPDATE ON tasks
   FOR EACH ROW EXECUTE FUNCTION set_task_completed_at();
 
--- ---- F2: keyword recall (normalized trigram arm) --------------------------------------
+-- ---- Keyword recall (normalized trigram arm) --------------------------------------
 -- unaccent is stock contrib and ships in the paradedb image; this errors loudly if absent
 -- (check first with: SELECT 1 FROM pg_available_extensions WHERE name='unaccent').
 CREATE EXTENSION IF NOT EXISTS unaccent;

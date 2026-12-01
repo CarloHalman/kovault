@@ -9,7 +9,7 @@
 # EXPOSURE: every published port below is bound to ${KOVAULT_BIND}, which defaults to 127.0.0.1 —
 # nothing is reachable off this machine until you say so in .env (see .env.example). The
 # in-container listeners stay on 0.0.0.0, which is the container's own interface and says nothing
-# about host exposure. Anything past loopback needs KOVAULT_AUTH_TOKEN set (B2).
+# about host exposure. Anything past loopback needs KOVAULT_AUTH_TOKEN set.
 name: kovault
 
 services:

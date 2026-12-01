@@ -1,4 +1,4 @@
-"""E5: a todo task moves to doing when someone edits what it SAYS — and never when a maintenance
+"""A todo task moves to doing when someone edits what it SAYS — and never when a maintenance
 pass touches it. The gates are the point; the flip itself is one guarded UPDATE.
 """
 import unittest

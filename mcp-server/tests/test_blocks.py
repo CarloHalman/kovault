@@ -66,12 +66,12 @@ class TestRoundTrip(unittest.TestCase):
         self.assertEqual(p["fields"]["type"], "note")       # page type preserved
         self.assertEqual(p["fields"]["summary"], "hub")     # description -> summary
         self.assertEqual(p["fields"]["lifecycle"], "live")
-        self.assertEqual(p["fields"]["contributors"], ["user1"])  # now rewritable (A2)
+        self.assertEqual(p["fields"]["contributors"], ["user1"])  # now rewritable
         self.assertEqual(p["warnings"], [])                  # clean round-trip => no anomalies
 
 
 class TestAnomalies(unittest.TestCase):
-    """No silent failures (A1): write reports keys it would otherwise drop."""
+    """No silent failures: write reports keys it would otherwise drop."""
 
     def test_bogus_key_warns(self):
         p = bl.parse_block(f"---\ntype: task\nid: {TID}\ntitle: X\nbogus: 1\n---")
@@ -136,7 +136,7 @@ class TestJunctionRoundTrips(unittest.TestCase):
 
 
 class TestJunctionDeltaKeys(unittest.TestCase):
-    """D1: `<roster>_add:` / `<roster>_remove:` beside the full roster key, on all three junctions."""
+    """`<roster>_add:` / `<roster>_remove:` beside the full roster key, on all three junctions."""
 
     def test_delta_keys_recognized_no_unknown_key_warning(self):
         for text in (
@@ -229,7 +229,7 @@ class TestClassifyAndValues(unittest.TestCase):
         self.assertEqual(bl._unquote("plain"), "plain")
 
     def test_trashed_flags(self):
-        # one trash marker for every kind (E3): `trashed: true`, no page-only freshness path
+        # one trash marker for every kind: `trashed: true`, no page-only freshness path
         self.assertTrue(bl.parse_block(f"---\ntype: task\nid: {TID}\ntrashed: true\n---")["trashed"])
         self.assertTrue(bl.parse_block(f"---\ntype: note\nid: {PID}\ntrashed: true\n---")["trashed"])
         self.assertFalse(bl.parse_block(f"---\ntype: task\nid: {TID}\nstatus: done\n---")["trashed"])

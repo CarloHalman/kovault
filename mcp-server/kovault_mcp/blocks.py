@@ -46,7 +46,7 @@ _ARRAY_COLS = {"responsible", "participants", "contributors"}
 # Key present -> reconcile to that set (empty value clears all); key absent -> leave unchanged.
 _JUNCTION_KEYS = {"task": "blockers", "group": "members", "header": "sources"}
 
-# D1: each roster also takes `<key>_add:` / `<key>_remove:` — touch only the named ids, everyone
+# Each roster also takes `<key>_add:` / `<key>_remove:` — touch only the named ids, everyone
 # else on the roster is left alone (the full `<key>:` form still reconciles to an exact set).
 # Adding one id to an 88-member group is one `members_add:` line instead of resending all 88.
 
@@ -114,7 +114,7 @@ def _detect_anomalies(kind: str, raw: dict) -> list[str]:
     column names) and other-tool keys carrying a value. Recognized writable + metadata keys
     stay quiet so a clean round-trip reports nothing."""
     recognized = set(FIELD_MAP[kind]) | _META_KEYS
-    if kind in _JUNCTION_KEYS:                 # blockers/members/sources (+ _add/_remove, D1): reconciled, not dropped
+    if kind in _JUNCTION_KEYS:                 # blockers/members/sources (+ _add/_remove): reconciled, not dropped
         jkey = _JUNCTION_KEYS[kind]
         recognized |= {jkey, f"{jkey}_add", f"{jkey}_remove"}
     warns: list[str] = []
@@ -156,7 +156,7 @@ _HEX = set("0123456789abcdef")
 
 
 def _looks_uuid(x: str) -> bool:
-    """A full 36-char/4-dash uuid, or a short (C1) hex id prefix — fetch now renders those in a
+    """A full 36-char/4-dash uuid, or a short hex id prefix — fetch now renders those in a
     roster line (`blockers:`/`members:`/`sources:`), so this must recognize both to parse a
     round-tripped write back. Kept re-free (a plain hex-charset check) like the rest of this
     module; the real id is always the first token in a segment (kind: id — title), so a
@@ -336,7 +336,7 @@ def parse_block(text: str, kind_hint: str | None = None) -> dict:
     if jkey:
         add_key, rem_key = f"{jkey}_add", f"{jkey}_remove"
         deltas = [k for k in (add_key, rem_key) if k in raw]
-        if jkey in raw and deltas:      # D1 decision 1: both forms is an error, not a merge
+        if jkey in raw and deltas:      # both forms is an error, not a merge
             raise BlockError(
                 f"block has both '{jkey}' (full roster) and {' and '.join(deltas)} (delta) for "
                 "the same roster — send one form, not both")
@@ -374,7 +374,7 @@ def parse_block(text: str, kind_hint: str | None = None) -> dict:
         tail = " — put it in 'description:' instead" if "description" in FIELD_MAP[kind] else ""
         body_warns.append(
             f"text after the closing --- is a body only on a header, not on a {kind}{tail} — dropped")
-    # `trashed:` is tri-state and identical for every kind (E3): absent -> leave the row's trash
+    # `trashed:` is tri-state and identical for every kind: absent -> leave the row's trash
     # state alone; truthy -> trash it; present-but-empty/false -> revive it (clear trashed_at).
     # So an unarchive/untrash is just fetch -> clear the line -> write, no separate tool.
     tv = raw.get("trashed")
@@ -391,7 +391,7 @@ def parse_block(text: str, kind_hint: str | None = None) -> dict:
         out[jkey], w = _id_list(raw[jkey])
         out["warnings"] += w
     elif jkey:
-        # delta (D1): _add/_remove only touch the named ids, everyone else on the roster is left
+        # delta: _add/_remove only touch the named ids, everyone else on the roster is left
         # alone — the opposite default of the full roster's empty value, which meaningfully clears
         # everything. So an empty delta value is almost certainly a mistake, not "touch nothing" —
         # warn instead of silently no-op'ing (kept asymmetric from the full-roster case on purpose).

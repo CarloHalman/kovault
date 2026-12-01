@@ -1,4 +1,4 @@
-"""A1: per-block outcomes. One bad block must not cost its siblings, and the savepoint that makes
+"""Per-block outcomes. One bad block must not cost its siblings, and the savepoint that makes
 that true must also unwind `_state_only`'s SET LOCAL.
 
 Driven with a fake connection that models the two things that matter: psycopg poisons the whole

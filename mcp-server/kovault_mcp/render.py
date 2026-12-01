@@ -45,7 +45,7 @@ def _q(v) -> str:
 def _trashed(v) -> str:
     """`trashed:` is a flag, not a date: 'true' when trashed_at is set, empty when the row is live.
     The exact trash time lives in the edits log. Round-tripping a block keeps the state as it was;
-    CLEARING the line revives the row (blocks.parse_block), the same on every entity (E3)."""
+    CLEARING the line revives the row (blocks.parse_block), the same on every entity."""
     return "true" if v else ""
 
 
@@ -116,7 +116,7 @@ _KEY_ORDER = ("type", "sourcetype", "grouptype", "title", "name", "reference", "
 def column_of(kind: str, name: str) -> str:
     """The COLUMN a rendered frontmatter key names — `description` is pages.summary, `created` is
     created_at, `at` is decided_at. A name that is already a column passes straight through, so a
-    caller selecting columns (I1) can use whichever of the two they saw in the output. This is the
+    caller selecting columns can use whichever of the two they saw in the output. This is the
     same FIELD_MAP the renderer and the parser share; there is no third mapping."""
     return _META_COLS.get(name) or bl.FIELD_MAP.get(kind, {}).get(name) or name
 
@@ -152,7 +152,7 @@ def render_chunk(h: dict, standalone: bool = True, ids: bool = False,
     [text](kind:uuid) links (no separate Related line, no per-chunk summary).
 
     Standalone — a direct chunk fetch — leads with the same frontmatter every other kind gets, so
-    the chunk's id, page, index and trashed/lifecycle state are visible (A3) and the block can be
+    the chunk's id, page, index and trashed/lifecycle state are visible and the block can be
     edited and written straight back. The title is a frontmatter key there, NOT a line above the
     body: everything after the fence is the body on the way back in, so repeating the title would
     graft it into the body on every round trip. Inside a full page render there is no frontmatter
@@ -188,7 +188,7 @@ def render_task(t: dict, blockers: list[str] | None = None,
                 links: list[tuple[str, str]] | None = None,
                 blocking: list[str] | None = None) -> str:
     """`blockers:` = the tasks that block this one; `blocking:` = the reverse edge, the tasks this
-    one blocks (I4). Both render `id — title`. Only `blockers:` is writable — one dependency edge
+    one blocks. Both render `id — title`. Only `blockers:` is writable — one dependency edge
     is reconciled from the dependent's side, so writing it from both would be two ways to say the
     same thing."""
     return "\n".join(_frontmatter("task", t, {

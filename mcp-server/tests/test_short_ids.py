@@ -1,4 +1,4 @@
-"""Phase 3: short ids everywhere (F3 extended) + C1's index reorder.
+"""Phase 3: short ids everywhere, plus the index reorder.
 
 Half 1 — `_full_id` (single) already resolved a unique prefix; `_full_ids` is the batch version
 (one query for many short ids, used by the junction rosters) and `_resolve_roster_ids` is the
@@ -6,7 +6,7 @@ glue that turns that into "resolve, drop missing with a warning, raise on ambigu
 `_sync_block_junctions`/`_write_group`. Integration tests drive `write()`/`snippet()` end to end
 with a fake DB that answers the id-prefix LIKE lookups.
 
-Half 2 — C1's CHUNKS/PAGES/precise-mode column reorder (title first, id last) and the 8-char
+Half 2 — the CHUNKS/PAGES/precise-mode column reorder (title first, id last) and the 8-char
 `_short_id` truncation used everywhere on the READ path (never in render.py/export.py).
 """
 import unittest
@@ -240,7 +240,7 @@ class TestBlocksShortIdParsing(unittest.TestCase):
 
 
 class TestDispatchBlockIdResolution(Case):
-    """write()'s block-level id: and header page_id: route through _full_id (F3/C1)."""
+    """write()'s block-level id: and header page_id: route through _full_id."""
 
     def test_short_id_resolves_and_updates(self):
         sv._DB = IdDB(FakeCursor(), {"tasks": [TASK_A]})
@@ -268,7 +268,7 @@ class TestDispatchBlockIdResolution(Case):
 
 
 class TestJunctionRosterShortIds(Case):
-    """A short id in blockers:/members: resolves and reconciles (D1 + F3/C1 together)."""
+    """A short id in blockers:/members: resolves and reconciles (together)."""
 
     def test_task_blockers_add_with_a_short_id(self):
         sv._DB = IdDB(FakeCursor(), {"tasks": [TASK_A, TASK_B]})
@@ -324,10 +324,10 @@ class TestSnippetShortIdsAndCrashFix(unittest.TestCase):
         self.assertIn("ambiguous", out)
 
 
-# ============================== Half 2: C1 reorder + short display ids ==========================
+# ============================== Half 2: reorder + short display ids ==========================
 
 class TestChunksColumnOrder(unittest.TestCase):
-    """CHUNKS leads with title, ends with a short id, after rrf (C1)."""
+    """CHUNKS leads with title, ends with a short id, after rrf."""
 
     def setUp(self):
         self._db = sv._DB
@@ -378,7 +378,7 @@ class TestChunksColumnOrder(unittest.TestCase):
 
 
 class TestPagesIndexColumnOrder(unittest.TestCase):
-    """_pages_index (the PAGES block lookup builds) leads with title, ends with a short id (C1)."""
+    """_pages_index (the PAGES block lookup builds) leads with title, ends with a short id."""
 
     def setUp(self):
         self._db = sv._DB

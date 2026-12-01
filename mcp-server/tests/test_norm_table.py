@@ -1,4 +1,4 @@
-"""A7: the double-encode guard. A client that double-JSON-encodes a scalar sends the literal
+"""The double-encode guard. A client that double-JSON-encodes a scalar sends the literal
 characters '"tasks"' — quotes included — instead of tasks. `_norm_table` strips that at every
 surface that takes a raw table-name argument; this pins all three so the fix cannot quietly
 disappear from one of them again (history: it did, once, in the v1.3 rewrite).

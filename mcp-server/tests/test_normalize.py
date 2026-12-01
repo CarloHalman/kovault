@@ -1,4 +1,4 @@
-"""search.normalize_term — mirrors the SQL normalized column (F2). Pure, no DB."""
+"""search.normalize_term — mirrors the SQL normalized column. Pure, no DB."""
 import unittest
 
 from kovault_mcp import search as se

@@ -5,12 +5,11 @@
 --   psql "$KOVAULT_DSN" -f migrate_1.5.0.sql
 --   (or: docker compose exec kovault-db psql -U kovault -d kovault -f /path/migrate_1.5.0.sql)
 --
--- Sections are banner-tagged (E1, E2, ...) because phase 1's later tasks (E3+) append their own
--- sections to this same file, above the final COMMIT.
+-- Sections are banner-tagged, one per change, above the final COMMIT.
 
 BEGIN;
 
--- ==================== E1: scope becomes freeform ====================
+-- ==================== Scope becomes freeform ====================
 -- tasks.scope drops the closed task_scope enum for a free varchar(16) — scope is open text
 -- ("1 sprint", "2 weeks", ...), not a fixed set. Guarded: ALTER COLUMN TYPE has no IF NOT EXISTS,
 -- so only run it while the column is still the old enum type.
@@ -24,11 +23,11 @@ END $$;
 
 DROP TYPE IF EXISTS task_scope;
 
--- E1's data backfill is NOT here: it is a state backfill like E3's, so it must not bump
--- updated_at, and the flag that suppresses that only works once E3 has installed the new trigger
--- function. It runs at the end of the E3 section instead.
+-- The scope data backfill is NOT here: it is a state backfill like the lifecycle one, so it must not
+-- bump updated_at, and the flag that suppresses that only works once the lifecycle section has
+-- installed the new trigger function. It runs at the end of the lifecycle section instead.
 
--- ==================== E2: groups.status ====================
+-- ==================== Group status: groups.status ====================
 -- Nullable workflow status on groups (active/completed/idle), no default. Aimed at type: project;
 -- rendering is out of scope here (phase 3). Registered as a real enum (group_status) so the
 -- existing _ENUM_COLS / _check_enums machinery validates and normalizes it, same as task_status.
@@ -41,7 +40,7 @@ END $$;
 
 ALTER TABLE groups ADD COLUMN IF NOT EXISTS status group_status;
 
--- ==================== E3: one lifecycle model across every table ====================
+-- ==================== One lifecycle model across every table ====================
 -- Two state columns, identical on all six content tables (pages, headers, tasks, decisions,
 -- sources, groups), replacing pages.freshness and groups.archived_at:
 --   trashed_at  — the ONE trash marker (null = live), so every entity trashes and revives alike
@@ -133,12 +132,12 @@ DROP TYPE IF EXISTS page_freshness;
 -- settings rows are dead weight — including the runtime stamp the cooldown claimed.
 DELETE FROM settings WHERE key IN ('freshness_days', 'freshness_auto', 'freshness_last_auto');
 
--- ---- E1's backfill, deferred to here (see the note in the E1 section) --------------------
+-- ---- The scope backfill, deferred to here (see the note in the scope section) --------------------
 -- Null out only the 'minutes' rows that were NEVER deliberately written. The column was
 -- NOT NULL DEFAULT 'minutes' until v1.3.0 made it nullable, so every task inserted before
 -- that carries the old default whether or not anyone chose it. The `edits` audit log distinguishes
 -- a genuine write (scope logged in that row's changes) from the silent default (nothing logged).
--- Runs here, after E1's type change AND after E3's trigger exists, bracketed by the state-only
+-- Runs here, after the scope type change AND after the lifecycle trigger exists, bracketed by the state-only
 -- flag: clearing a stale default is a maintenance backfill, not a content edit, so it must not
 -- bump updated_at and send ~35 rows back through the embedder. Idempotent: once a row is nulled
 -- it no longer matches `scope = 'minutes'` on a re-run.

@@ -30,7 +30,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # `enabled` and `poll_seconds` work. `batch` and `max_retries` are still stored but do
     # nothing: the worker sends one row per request.
     "embed_worker": {"enabled": True, "poll_seconds": 3, "batch": 8, "max_retries": 3},
-    "debug": False,   # server-side gate for the raw `sql` tool (B2). Off unless an admin says so.
+    "debug": False,   # server-side gate for the raw `sql` tool. Off unless an admin says so.
 }
 
 
