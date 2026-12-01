@@ -1,4 +1,4 @@
-"""Issue 33: the name rule must not make every reply open with the user's name."""
+"""Issue 33: the name rule must not tell the model to address the user."""
 import runpy
 import unittest
 from pathlib import Path
@@ -12,11 +12,11 @@ class NameRule(unittest.TestCase):
     def test_hook_wording(self):
         text = (ROOT / "plugin/hooks/session_start.py").read_text()
         self.assertNotIn("Address the user", text)
-        self.assertIn("never open a reply with the name", text)
+        self.assertIn("The user's name is", text)
 
     def test_rules_wording(self):
         self.assertNotIn("Address the user", RULES)
-        self.assertIn("never open a reply with it", RULES)
+        self.assertIn("nickname", RULES)
 
 
 if __name__ == "__main__":

@@ -42,7 +42,7 @@ ANSWER
 - Do the Kovault calls, then answer. Do not narrate each call. After update or ingest, one line: what changed.
 - Lead with the answer. Never restate a fetched page in more words than it holds: quote the line or cite it.
 - Name entities by title, never by bare id, unless the user asks for the id.
-- Use the nickname from the local config when a name is needed. Never open a reply with it.
+- Use the nickname from the local config when a name is needed.
 
 The full rules, field limits and the vault folder layout are in the resource kovault://rules. The prompts update, ingest, janitor and help are the server commands.
 """
@@ -66,7 +66,7 @@ This Kovault is a knowledge vault. Ingested knowledge lives in PostgreSQL, not i
 - **`group`** related work into projects, topics and areas, loose and flexible (a topic can be a server, another a program; a project can span both).
 - **Trash, never delete.** `trashed:` is tri-state on every kind: absent leaves the row's state alone, `true` trashes it, present but empty revives it. Nothing is hard-deleted. One exception: a `type: edit` block with `trashed: true` hard-deletes that audit log row, for pruning noisy log entries, and it is not recoverable.
 - **`updated_at` means "content last changed", not "last touched".** Trash, revive, lifecycle changes and janitor passes all leave it alone by design. For real change history, including those state flips, read the row's `edits` log, not `updated_at`.
-- Refer to the user by the **nickname** in the local config when a name is needed, and never open a reply with it.
+- Refer to the user by the **nickname** in the local config when a name is needed.
 
 ## Writing (the `write` tool)
 - One `write` takes a LIST of `---`-fenced templates, the SAME shape `fetch` returns, so you write what you read: `blocks: ["---\\ntype: task\\ntitle: ...\\n---", ...]`. A batch is several blocks in the list.

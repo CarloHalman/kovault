@@ -30,7 +30,7 @@ KEY_PHRASES = [
     "members=\"full\"|\"ids\"|\"count\"", "count=true", "groups_include", "resolves to no group",
     "fetch before editing", "lifecycle: archived", "trash, never delete", "tri-state",
     "present but empty revives", "hard-deletes that audit log row", "content last changed",
-    "edits log", "nickname", "never open a reply with it", "---`-fenced", "id: present",
+    "edits log", "nickname", "---`-fenced", "id: present",
     "not a new row", "write the page first", "fetch(outline=true)", "blockers_add",
     "blockers_remove", "members_add", "members_remove", "sources_add", "sources_remove",
     "both the full roster and a delta", "[a, b, c]", "stored only for pages and headers",
