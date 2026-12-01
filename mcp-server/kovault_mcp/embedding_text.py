@@ -2,7 +2,7 @@
 
 The insert/update scripts compose the embedding text from a row's OWN fields (no free-form
 LLM keywords), so /janitor -embed reproduces the exact same vector. Null fields are skipped;
-timestamps are worded via timestamps.words_datetime. Pure module — unit-tested without deps.
+timestamps are worded via timestamps.words_datetime. Pure module, unit-tested without deps.
 
   header   -> path + blurb + body            (path = 'page.title > H1 > H2 > H3', stored on row)
   source   -> 'source: <type>' + title + summary        (metadata only, never file contents)

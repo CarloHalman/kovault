@@ -1,12 +1,12 @@
 # Kovault stack (compose project `kovault`): two containers, grouped together.
-#   kovault-db   — PostgreSQL + pgvector + pg_search + pg_trgm
-#   kovault-mcp  — the MCP server (../mcp-server); only it holds DB credentials
-# The embedding model is a SEPARATE, reusable service — see ../embedding/. kovault-mcp calls
+#   kovault-db:   PostgreSQL + pgvector + pg_search + pg_trgm
+#   kovault-mcp:  the MCP server (../mcp-server); only it holds DB credentials
+# The embedding model is a SEPARATE, reusable service: see ../embedding/. kovault-mcp calls
 # whatever URL is in the `embedding` DB setting (02-init.sql); the default
 # http://embedding:11434 reaches the bundled service over the shared kovault-net, with no host
 # port anywhere. It can equally be an existing Ollama or any OpenAI-compatible endpoint elsewhere.
 #
-# EXPOSURE: every published port below is bound to ${KOVAULT_BIND}, which defaults to 127.0.0.1 —
+# EXPOSURE: every published port below is bound to ${KOVAULT_BIND}, which defaults to 127.0.0.1;
 # nothing is reachable off this machine until you say so in .env (see .env.example). The
 # in-container listeners stay on 0.0.0.0, which is the container's own interface and says nothing
 # about host exposure. Anything past loopback needs KOVAULT_AUTH_TOKEN set.
@@ -50,7 +50,7 @@ services:
       retries: 20
 
   kovault-mcp:
-    # No container_name — same reason as kovault-db above. Reachable as `kovault-mcp` on the
+    # No container_name, same reason as kovault-db above. Reachable as `kovault-mcp` on the
     # network either way, since that is the service key.
     restart: unless-stopped
     build:
@@ -68,7 +68,7 @@ services:
       KOVAULT_DB_PASSWORD_FILE: /run/secrets/kovault_db_password
       # Shared bearer token guarding EVERY route (/mcp, /export, /relocate-sources, /page-meta,
       # /debug-log). Comma-separate several to rotate without downtime. An empty file runs the
-      # server open — it starts, and says so in capitals at every boot.
+      # server open: it starts, and says so in capitals at every boot.
       KOVAULT_AUTH_TOKEN_FILE: /run/secrets/kovault_auth_token
       # More tokens, each with a label and its own rights (read, write, admin). Set it in .env, see
       # .env.example. Empty adds none. The token file above keeps full rights, so nothing changes
@@ -94,7 +94,7 @@ volumes:
 networks:
   # Shared with the `embedding` project (../embedding/docker-compose.yml) so kovault-mcp reaches
   # http://embedding:11434 with no host port on the embedder. External so neither project has to
-  # start before the other — create it once:  docker network create kovault-net
+  # start before the other: create it once:  docker network create kovault-net
   kovault-net:
     external: true
 

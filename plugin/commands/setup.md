@@ -1,10 +1,10 @@
 ---
-description: First-run setup — connect Kovault (your knowledge vault / wiki / database) to its backend and write local config.
+description: First-run setup, connect Kovault (your knowledge vault / wiki / database) to its backend and write local config.
 argument-hint: "[endpoint] [username] [nickname]"
 allowed-tools: Bash, Write, Read
 ---
 
-First-run setup for Kovault. Work through this with the user — it is a conversation, not a
+First-run setup for Kovault. Work through this with the user, it is a conversation, not a
 script to run at them. Two of the steps (exposure, embedding) are decisions they should
 understand before agreeing to, so explain the choice in one sentence and let them answer.
 
@@ -16,12 +16,12 @@ there first.
 
 Use anything provided in `$ARGUMENTS`, otherwise ask concisely:
 
-- **MCP endpoint** — the backend URL, e.g. `http://127.0.0.1:8000/mcp`.
-- **Username** — stamped as `edited_by` on every edit (leading identity).
-- **Nickname** — how Kovault addresses the user in-session.
-- **Update mode** — `auto` (harvest each turn, driven by a directive injected at SessionStart) or
+- **MCP endpoint**, the backend URL, e.g. `http://127.0.0.1:8000/mcp`.
+- **Username**, stamped as `edited_by` on every edit (leading identity).
+- **Nickname**, how Kovault addresses the user in-session.
+- **Update mode**, `auto` (harvest each turn, driven by a directive injected at SessionStart) or
   `manual` (only on `/mcp__kovault__update`).
-- **Local Kovault folder** — **ask where they want it** and accept any absolute path. Different
+- **Local Kovault folder**, **ask where they want it** and accept any absolute path. Different
   users keep it in different places: a Documents subfolder, a project directory, a drive root, a
   synced vault, etc. This folder holds the `_inbox/` drop folder and the `sources/`
   folder where in-context originals are saved on ingest.
@@ -29,14 +29,14 @@ Use anything provided in `$ARGUMENTS`, otherwise ask concisely:
 Also establish **whether the backend runs on this machine**. It changes the next two steps: if it
 does, you can do the work; if it does not, you can only tell them what to run over there.
 
-## 2. Exposure — who can reach the vault
+## 2. Exposure, who can reach the vault
 
 Only if the backend is on this machine. Ask which they want, and say what it means:
 
-- **This machine only** (default) — `KOVAULT_BIND=127.0.0.1` in `docker/.env`.
-- **One other interface** — a VPN or LAN address, e.g. `KOVAULT_BIND=192.0.2.5`. Prefer this over
+- **This machine only** (default), `KOVAULT_BIND=127.0.0.1` in `docker/.env`.
+- **One other interface**, a VPN or LAN address, e.g. `KOVAULT_BIND=192.0.2.5`. Prefer this over
   "everything".
-- **Everything** — `KOVAULT_BIND=0.0.0.0`. Only behind a firewall they trust.
+- **Everything**, `KOVAULT_BIND=0.0.0.0`. Only behind a firewall they trust.
 
 Anything past loopback means other machines can read **and write** the whole vault and download it
 as a zip. If they choose one, check `docker/secrets/kovault_auth_token.txt` is non-empty first,
@@ -49,12 +49,12 @@ and if it is empty say so and offer to generate one (`openssl rand -hex 32`) bef
 Every backend route needs `Authorization: Bearer <token>`.
 
 - Backend on this machine: read `docker/secrets/kovault_auth_token.txt`. If it has
-  a token, use it. If the file is empty, the server is running open — tell them plainly, and offer
+  a token, use it. If the file is empty, the server is running open, tell them plainly, and offer
   to set one now (write the file, restart the stack).
 - Backend elsewhere: ask them to paste the token from that machine's secret file.
 
 Keep it in `~/.kovault/config.json` as `auth_token`; that is where the hooks read it from. If
-there genuinely is no token, set `"auth_token": ""` — the hooks and the MCP registration then
+there genuinely is no token, set `"auth_token": ""`, the hooks and the MCP registration then
 simply send no header, which matches a server running open.
 
 A server can also hold more tokens, each with a label and its own rights: `read` (search and
@@ -135,7 +135,7 @@ Report its one line summary. `/kovault:settings` uses the same script, so both r
 configuration once, at session start; the registration above just wrote that configuration
 into a session that was already running, so this session has no way to see the new tools until
 it re-reads its config. If Kovault now shows as connected but exposes no tools, restart the
-session (or start a new one) — step 7 below will then work on the first try.
+session (or start a new one), step 7 below will then work on the first try.
 
 ## 7. Verify: check the embedder, then write a row and watch it become searchable
 

@@ -2,7 +2,7 @@
 
 A folder tree of `.md` files with YAML frontmatter (`type` required; title/description/
 timestamp recommended), plus index.md (listing) and log.md (from the edits table). Reuses the
-`fetch` render format (render.py). OKF registers no central type list — pages.type passes
+`fetch` render format (render.py). OKF registers no central type list, pages.type passes
 through as-is. Selectable scope: everything, whole entity tables, or specific rows.
 
   python -m kovault_mcp.export --out export/out
@@ -249,7 +249,7 @@ def bundle_zip(dbx: Database, tables: list[str], ids: list[str] | None,
 
 
 def counts(dbx: Database, tables: list[str], ids: list[str] | None) -> dict[str, int]:
-    """Row counts per selected table under the same filters build_bundle uses — for the manifest
+    """Row counts per selected table under the same filters build_bundle uses, for the manifest
     the `export` MCP tool returns (so it never has to emit file contents)."""
     id_filter = " AND id = ANY(%s)" if ids else ""
     id_param = [ids] if ids else []
@@ -388,7 +388,7 @@ def _render_tree(tasks: dict[str, dict], children: dict[str, list[str]], roots: 
 def task_tree(dbx: Database, group: str | None = None, terms: list[str] | None = None,
               include_done: bool = False) -> str:
     """Checkable, collapsible markdown task tree (each task nested under whichever task blocks it,
-    oldest-first). Native replacement for scripts/task_page.py — reads the DB directly."""
+    oldest-first). Native replacement for scripts/task_page.py, reads the DB directly."""
     tasks = _task_rows(dbx, group, terms)
     children, roots = _build_tree(tasks, include_done)
     live = tasks if include_done else {t: v for t, v in tasks.items() if v["status"] != "done"}

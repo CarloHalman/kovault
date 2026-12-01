@@ -2,7 +2,7 @@
 
 Rule: timestamps are written as words first, e.g. `10-12-2020 21:20` -> `10th of December
 2020 21:20`. Deterministic so /janitor -embed reproduces the exact same text from a row.
-Pure module (stdlib only) — unit-tested without a database.
+Pure module (stdlib only), unit-tested without a database.
 """
 from __future__ import annotations
 

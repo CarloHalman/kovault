@@ -34,7 +34,7 @@ def main() -> None:
         if not server.db().query("SELECT 1 FROM information_schema.columns "
                                  "WHERE table_name='pages' AND column_name='lifecycle'"):
             logging.getLogger("kovault_mcp").error(
-                "SCHEMA OUT OF DATE: pages.lifecycle missing — run migrate_1.5.0.sql before the "
+                "SCHEMA OUT OF DATE: pages.lifecycle missing: run migrate_1.5.0.sql before the "
                 "1.5.0 server. Until then every read and write of a page fails: this server "
                 "trashes via pages.trashed_at and filters on pages.lifecycle, neither of which "
                 "exists in the pre-1.5.0 freshness schema.")
@@ -57,7 +57,7 @@ def main() -> None:
 
 
 def _warn_if_open(tokens: list[str], cfg: Config) -> None:
-    """No token configured is a supported state — an upgrade must never lock someone out of their
+    """No token configured is a supported state, an upgrade must never lock someone out of their
     own vault, and they cannot fix that without a shell. It is not a quiet one: the operator has
     to be able to see, in one screenful of log, exactly what is exposed to anyone who can reach
     the port."""

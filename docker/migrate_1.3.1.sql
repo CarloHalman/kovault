@@ -1,4 +1,4 @@
--- Kovault 1.3.1 migration — apply to an EXISTING database BEFORE deploying the 1.3.1 server image.
+-- Kovault 1.3.1 migration: apply to an EXISTING database BEFORE deploying the 1.3.1 server image.
 -- 01-schema.sql only runs on a fresh container, so a live DB needs these ALTERs. Idempotent: safe
 -- to run more than once. Run migrate_1.3.0.sql first if the DB has not had it.
 --

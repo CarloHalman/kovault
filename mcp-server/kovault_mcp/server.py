@@ -1,4 +1,4 @@
-"""FastMCP app — the fixed script set as MCP tools.
+"""FastMCP app, the fixed script set as MCP tools.
 
 The model fills in tool inputs; the server does the SQL, embedding, RRF, link parsing and
 edit logging. Nine tools from the spec (lookup/fetch/snippet/rows/insert/update/delete/link/
@@ -48,11 +48,11 @@ mcp = FastMCP("kovault", instructions=rules.CORE, version=__version__)
 
 
 # =======================================================================================
-# auth — one gate in front of EVERY route
+# auth, one gate in front of EVERY route
 # =======================================================================================
 # The whole surface is sensitive, not just the obvious parts: /mcp reads and writes the vault,
 # GET /export streams the entire vault as a zip, POST /relocate-sources rewrites source paths,
-# and /page-meta — which looks harmless — lists every page id and timestamp in the vault. So the
+# and /page-meta, which looks harmless, lists every page id and timestamp in the vault. So the
 # gate goes in ONE place that everything passes through, rather than a decorator per route that
 # the next route can forget to wear.
 SHARED_TOKEN_USER = "kovault"     # the identity every token resolves to; the name comes from the header
@@ -71,7 +71,7 @@ def token_identity(presented: str, tokens: list) -> str | None:
 
 
 def bearer_token(scope) -> str:
-    """The token out of `Authorization: Bearer <token>`, or "" — a conventional scheme rather than
+    """The token out of `Authorization: Bearer <token>`, or "", a conventional scheme rather than
     a Kovault-specific one, so `claude mcp add --header` and every HTTP client already speak it."""
     for key, value in scope.get("headers") or []:
         if key == b"authorization":
@@ -82,7 +82,7 @@ def bearer_token(scope) -> str:
 
 class BearerAuthMiddleware:
     """Raw ASGI, NOT starlette's BaseHTTPMiddleware: that one buffers the response body, which
-    would break /mcp's streaming transport and /export's zip. This never touches the body — it
+    would break /mcp's streaming transport and /export's zip. This never touches the body, it
     either answers 401 or 403 itself or steps out of the way entirely.
 
     Every request that gets through carries its token in the ASGI scope (TOKEN_SCOPE_KEY), per
@@ -103,7 +103,7 @@ class BearerAuthMiddleware:
             return
         token = tk.find_token(bearer_token(scope), self.tokens)
         if token is None:
-            log.warning("401 %s %s — missing or invalid bearer token",
+            log.warning("401 %s %s, missing or invalid bearer token",
                         scope.get("method"), scope.get("path"))
             await JSONResponse(
                 {"error": "unauthorized",
@@ -170,14 +170,14 @@ def _embedder() -> EmbeddingClient:
 
 # ---- canonical person form -----------------------------------------------------
 # Person columns, arrays and the one scalar. Every write of one of these goes through
-# _canon_people, so "canonical" is defined ONCE — three sites each encoding their own rule is
+# _canon_people, so "canonical" is defined ONCE, three sites each encoding their own rule is
 # what let User1/user1 split in the first place.
 _PEOPLE_COLS = {"responsible", "participants", "contributors", "decided_by"}
 
 
 def _canon_people(value):
     """Canonical person form: KEEP the case the client sent, drop duplicates that differ only in
-    case — first spelling wins. `["User1","user1","USER1"]` -> `["User1"]`; `User2` stays
+    case, first spelling wins. `["User1","user1","USER1"]` -> `["User1"]`; `User2` stays
     `User2`. Takes a scalar or a list and returns the same shape, so `_identity`, the write
     boundary and `/janitor -normalize-people` can all share this one definition.
 
@@ -205,7 +205,7 @@ def _canon_people_fields(fields: dict) -> dict:
 
 def _identity() -> tuple[str, str]:
     """(edited_by, actor). From plugin-set HTTP headers; else env defaults. The username gets the
-    same canonical treatment as every other person value — trimmed, case preserved, so a user
+    same canonical treatment as every other person value, trimmed, case preserved, so a user
     whose config says `User2` is not silently renamed. Nothing compares edited_by (there is no
     `WHERE edited_by = …` in the tree), so preserving case splits nothing."""
     try:
@@ -236,10 +236,10 @@ def _state_only(cur, on: bool = True):
     """Mark the statements inside as a STATE-ONLY write (trash / revive / lifecycle / janitor).
 
     `kovault.state_only` tells the set_updated_at() trigger to leave updated_at alone, so a
-    state flip never makes a row look edited — and never marks it embed-stale via
+    state flip never makes a row look edited, and never marks it embed-stale via
     `embedded_at < updated_at`. Scoped to this block, not the whole transaction: a `write` batch
     may mix a trash block with a content edit, and the content edit must still bump. Read any
-    rowcount/RETURNING rows INSIDE the block — the closing SET clears the cursor's result.
+    rowcount/RETURNING rows INSIDE the block, the closing SET clears the cursor's result.
 
     No `finally`, deliberately: if the body raises, the caller unwinds to a SAVEPOINT taken before
     this block (`write`) or aborts the whole transaction (`janitor`), and Postgres reverts a
@@ -262,7 +262,7 @@ def _cols(table: str, refresh: bool = False) -> dict[str, dict]:
     column from `tasks.status`.
 
     One query, one cache, three consumers: length validation, array-aware filters and the
-    server-managed deny list — built separately they would be three queries and three caches.
+    server-managed deny list, built separately they would be three queries and three caches.
     max_len for an array comes from element_types: information_schema.columns reports NULL there,
     but varchar(64)[] still caps every element at 64."""
     # `refresh` re-reads a table whose shape may have changed since startup (see _columns_for).
@@ -287,16 +287,16 @@ def _cols(table: str, refresh: bool = False) -> dict[str, dict]:
     # alone; enforcing it here means a newly added tool cannot reopen the hole by forgetting the
     # same filter. A model never needs to read an embedding.
     # Filtered here rather than when the cache is filled, so it holds however the cache was
-    # populated — a lock that only guards one write path is not a lock.
+    # populated, a lock that only guards one write path is not a lock.
     # Raw access stays available through the debug-gated `sql` tool, which writes its own SQL and
-    # never consults this reflection — as do _vector_hits and the embed worker, both of which name
+    # never consults this reflection, as do _vector_hits and the embed worker, both of which name
     # `embedding` literally. Matched on udt_name because data_type says 'USER-DEFINED' for every
     # enum too, so `tasks.status` would otherwise look like a vector.
     return {c: m for c, m in _COLS_CACHE[table].items() if m.get("udt") not in _VECTOR_UDTS}
 
 
 # Server-managed columns: stamped by a trigger, by the embed worker, or GENERATED by Postgres
-# (the *_norm ones — writing those is a hard Postgres error, not a soft failure). The deny list is
+# (the *_norm ones, writing those is a hard Postgres error, not a soft failure). The deny list is
 # the write boundary's own guard, not a side effect of what FIELD_MAP happens to expose.
 _DENY_COLS = {"created_at", "updated_at", "embedded_at", "embedding", "summary_embedding"}
 
@@ -305,7 +305,7 @@ _VECTOR_UDTS = {"halfvec", "vector", "sparsevec"}
 
 
 def _check_columns(table: str, fields: dict, kind: str | None = None) -> list[str]:
-    """EVERY write-boundary column problem on one row, all at once — a caller fixing three fields
+    """EVERY write-boundary column problem on one row, all at once, a caller fixing three fields
     should need one round trip, not three. Two checks off the same reflection:
     A value longer than the column allows (limits read from the live schema, so they cannot
         drift); an array is checked per element, since the cap is per element.
@@ -412,7 +412,7 @@ def _resolve_title(cur, title: str) -> tuple[str, str] | None:
 
 # Column caps for the link-bearing text fields; None = unbounded `text` (headers.body).
 # A base [label](kind:uuid) link is longer than [[Title]], so conversion can overflow a
-# bounded column — skip persisting it there rather than truncating or crashing the write.
+# bounded column, skip persisting it there rather than truncating or crashing the write.
 _TEXT_COL_MAX = {"body": None, "summary": 512, "description": 1024}
 
 
@@ -512,7 +512,7 @@ def _sync_links(cur, from_kind: str, from_id: str, text: str | None,
     return warnings
 
 
-_UNSET = object()   # "field absent" sentinel — distinct from '' (clear) and a value (set)
+_UNSET = object()   # "field absent" sentinel, distinct from '' (clear) and a value (set)
 
 
 def _sync_junction(cur, table: str, fixed_col: str, fixed_id: str, other_col: str,
@@ -520,11 +520,11 @@ def _sync_junction(cur, table: str, fixed_col: str, fixed_id: str, other_col: st
                    add_ids=None, remove_ids=None) -> list[str]:
     """Reconcile a two-column junction (group_links / task_dependencies / header_sources). Two
     mutually exclusive modes (callers pass one, never both):
-      - full roster (`new_ids`): reconcile to exactly this set — add the missing, delete the gone.
+      - full roster (`new_ids`): reconcile to exactly this set: add the missing, delete the gone.
       - delta (`add_ids`/`remove_ids`): touch only the named ids; every other id already on the
         roster is left alone (adding one member to an 88-member group is one id, not all 88).
     `exists_table` (when given) is checked before an insert so a stale id is skipped with a
-    warning, not an FK error — same for a full roster or a delta add. A delta `remove_ids` id that
+    warning, not an FK error, same for a full roster or a delta add. A delta `remove_ids` id that
     is not currently on the roster is a no-op + warning, not an error: removal must be idempotent,
     so resending the same remove after it already landed cannot fail. Table/column names are
     internal constants (never user input), so interpolating them is safe. Returns warnings."""
@@ -565,7 +565,7 @@ def _embed_row(table: str, row: dict) -> str | None:
 
 
 # =======================================================================================
-# lookup — hybrid search
+# lookup, hybrid search
 # =======================================================================================
 
 _SEARCH = {
@@ -614,7 +614,7 @@ def _query_vector(text: str) -> tuple[str | None, str | None]:
     when the embedder is slow or down, so the lookup ranks by keyword, trigram and graph only."""
     try:
         return _embedder().embed(text, timeout=QUERY_EMBED_TIMEOUT), None
-    except Exception as e:                       # noqa: BLE001 — any embedder trouble degrades, never fails
+    except Exception as e:                       # noqa: BLE001, any embedder trouble degrades, never fails
         log.warning("lookup: query embedding skipped after %ss: %s", QUERY_EMBED_TIMEOUT, e)
         if isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout)) or (
                 isinstance(e, OSError) and not isinstance(e, httpx.HTTPError)):
@@ -712,7 +712,7 @@ _NORM_COLS = {"headers": ["title_norm", "blurb_norm"], "tasks": ["title_norm"],
 def _trigram_hits(table: str, qnorm: str) -> dict[str, dict]:
     """Fuzzy surface-form arm: pg_trgm similarity of the query (normalized the same way) against the
     normalized-title column(s). Catches Foo-drawing/Foodrawing, Foo-Viewer/foo app viewer that exact
-    BM25 tokens miss. Its own signal — fused as a 4th RRF rank map, never mixed into the BM25 score."""
+    BM25 tokens miss. Its own signal, fused as a 4th RRF rank map, never mixed into the BM25 score."""
     if not qnorm:
         return {}
     meta = _SEARCH[table]
@@ -788,7 +788,7 @@ def _group_entity_sets(names_or_ids: list[str]) -> tuple[set[str], str | None]:
 
 
 def _looks_uuid(x: str) -> bool:
-    """A full 36-char uuid — used where a caller-supplied value goes straight into a uuid-typed
+    """A full 36-char uuid, used where a caller-supplied value goes straight into a uuid-typed
     `= ANY()` comparison (page_meta) and MUST NOT be a short prefix, or that cast crashes."""
     return bool(re.fullmatch(r"[0-9a-fA-F-]{36}", str(x)))
 
@@ -796,13 +796,13 @@ def _looks_uuid(x: str) -> bool:
 def _looks_id_like(x: str) -> bool:
     """Loose id classifier for _group_entity_sets's names-or-ids split: a full uuid OR a short
  hex prefix. Kept separate from _looks_uuid (which page_meta relies on to mean
-    'definitely full, safe straight into id = ANY()') — broadening that one would let a short id
+    'definitely full, safe straight into id = ANY()'), broadening that one would let a short id
     slip in there and crash the same uuid cast this whole feature exists to stop."""
     return bool(re.fullmatch(r"[0-9a-fA-F-]{1,36}", str(x)))
 
 
 def _filter_clause(table: str, col: str, op: str, val) -> tuple[str, object]:
-    """One (clause, param) for a {column, op, value} filter — shared by precise `lookup` and `rows`,
+    """One (clause, param) for a {column, op, value} filter, shared by precise `lookup` and `rows`,
     which had near-identical loops, which is why an array-column filter silently returned nothing in
     BOTH. An array column (tasks.responsible, groups.participants, pages.contributors,
     janitor_reports.flags) needs containment, not comparison: `col = %s` against a text[] matches
@@ -836,8 +836,8 @@ _PRECISE_DISP = {"headers": "blurb", "tasks": "description", "decisions": "descr
 
 
 # ---- column modes ------------------------------------------------------------------
-# Columns a block cannot lose and still parse back: its id, and — for a PAGE, whose `type:` is its
-# own free OKF value — the type column. Every other kind's `type:` marker is written by the
+# Columns a block cannot lose and still parse back: its id, and, for a PAGE, whose `type:` is its
+# own free OKF value, the type column. Every other kind's `type:` marker is written by the
 # renderer, not read from a column, so it survives any selection on its own.
 def _always_cols(kind: str) -> set[str]:
     return {"id", "type"} if kind == "page" else {"id"}
@@ -847,8 +847,8 @@ def _columns_for(table: str, kind: str, build, columns: list[str] | None,
                  always: set[str] = frozenset({"id"})) -> tuple[list[str], str | None]:
     """`_resolve_columns` against the reflection, re-reflecting ONCE if a name comes back unknown.
 
-    `_COLS_CACHE` lives as long as the process, so a column added while the server is running —
-    an extension running its own migration, which is the whole case column modes exist for — would
+    `_COLS_CACHE` lives as long as the process, so a column added while the server is running,
+    an extension running its own migration, which is the whole case column modes exist for, would
     otherwise stay invisible until a restart, even though `fetch` already renders it (the renderer
     reads `SELECT *`, not the cache). The retry costs one query and only on a name we do not
     recognise, so a caller typing garbage repeatedly pays a query each time and nothing else."""
@@ -856,7 +856,7 @@ def _columns_for(table: str, kind: str, build, columns: list[str] | None,
     if err and err.startswith("unknown column"):
         try:
             return _resolve_columns(kind, *build(_cols(table, refresh=True)), columns, always)
-        except Exception as e:                       # noqa: BLE001 — see below
+        except Exception as e:                       # noqa: BLE001: see below
             # Re-reflection is a best-effort second opinion. If it fails, the caller still gets
             # the precise "unknown column 'x'" they were always going to get; turning that into
             # a raised exception would be a worse answer than the one we already have.
@@ -877,11 +877,11 @@ def _resolve_columns(kind: str, available, default: list[str], columns: list[str
     """Turn the `columns` parameter into the ordered list of columns to show. Three modes:
     absent -> `default` unchanged; every entry signed (`+a`, `-b`) -> default plus/minus; every
     entry bare (`a`, `b`) -> exactly those. Mixing signed and bare entries is an ERROR, not a
-    guess — same call as for the rosters, and for the same reason.
+    guess, same call as for the rosters, and for the same reason.
 
     Names resolve through render.column_of, so `description` and `summary` both reach pages.summary
     and a caller can use whichever they read in the output. Every rejection is reported, never a
-    silent drop: an unknown column, a machine column (render.hidden — the RENDER-hide set, which is
+    silent drop: an unknown column, a machine column (render.hidden, the RENDER-hide set, which is
     NOT phase 2's write deny list: created_at is write-denied yet sensible to show, an embedding is
     writable-ish yet must never be printed), or an attempt to drop a column the block needs."""
     if not columns:
@@ -889,7 +889,7 @@ def _resolve_columns(kind: str, available, default: list[str], columns: list[str
     entries = [str(c).strip() for c in columns if str(c).strip()]
     signed = [c for c in entries if c[0] in ("+", "-")]
     if signed and len(signed) != len(entries):
-        return [], ("mixed column syntax — use either signed entries (+a,-b) to adjust the "
+        return [], ("mixed column syntax: use either signed entries (+a,-b) to adjust the "
                     "default or a bare list (a,b,c) to replace it, not both")
     keep = list(default) if signed else []
     for entry in entries:
@@ -898,7 +898,7 @@ def _resolve_columns(kind: str, available, default: list[str], columns: list[str
         if col not in available:
             return [], f"unknown column '{col}' on {kind}"
         if rnd.hidden(col):
-            return [], (f"column '{col}' is never rendered — it is embedding or generated data, "
+            return [], (f"column '{col}' is never rendered, it is embedding or generated data, "
                         f"not content")
         if drop:
             if col in always:
@@ -911,7 +911,7 @@ def _resolve_columns(kind: str, available, default: list[str], columns: list[str
 
 def _pick(row: dict, keep: set | None) -> dict:
     """Apply a resolved column mode to a row. The renderer is driven by `row.keys()`, so a filtered
-    row IS a column mode — no parallel mechanism to teach it, and render.py stays a pure module
+    row IS a column mode, no parallel mechanism to teach it, and render.py stays a pure module
     that export.py can go on using. `None` means "whole row", i.e. exactly today's output."""
     return row if keep is None else {k: v for k, v in row.items() if k in keep}
 
@@ -932,7 +932,7 @@ def _keep_roster(name: str, value, keep: set | None):
 def _norm_table(t: str | None) -> str | None:
     """Strip wrapping quotes/whitespace from a table-name argument. History: an MCP client
     once double-JSON-encoded a scalar argument, so the server received the literal characters
-    '"tasks"' — quotes included — instead of tasks. A ranked/keyword read shrugged that off (no
+    '"tasks"', quotes included, instead of tasks. A ranked/keyword read shrugged that off (no
     match, empty result) while a write failed outright, so the symptom read as "reads work, writes
     fail". One shared strip, used at every surface that takes a raw table name (precise-mode
     `tables`, `snippet` requests[].table, `rows.table`) so the fix cannot quietly go missing from
@@ -948,12 +948,12 @@ def _norm_table(t: str | None) -> str | None:
 
 def _precise_lookup(tables, filters, count, limit, offset, columns=None,
                     groups_include=None, groups_exclude=None) -> str:
-    """Deterministic exact-filter query — the first-class replacement for reaching to `rows`/`sql`
+    """Deterministic exact-filter query, the first-class replacement for reaching to `rows`/`sql`
     for audits. Filters/paginates ONE table with an op whitelist; returns hits:N and a compact list.
 
     groups_include/exclude are applied HERE as well as in ranked mode. They used not to be: lookup()
     dispatched to precise mode before the group sets were ever resolved, so a group-scoped precise
-    query silently returned the whole table — a confident wrong count, which is worse than an error
+    query silently returned the whole table, a confident wrong count, which is worse than an error
     in an audit path. This is the mode audits actually use."""
     table = _norm_table((tables or ["tasks"])[0])
     if table not in _PRECISE_TABLES:
@@ -961,7 +961,7 @@ def _precise_lookup(tables, filters, count, limit, offset, columns=None,
     cols = _cols(table)
     clauses, params = [], []
     if "trashed_at" in cols:       # every content table carries it; archived stays visible
-        clauses.append("trashed_at IS NULL")   #   here — precise mode is the audit path
+        clauses.append("trashed_at IS NULL")   #   here, precise mode is the audit path
     # A header belongs to a group through its PAGE, exactly as ranked mode scopes it (group_entity).
     gcol = "page_id" if table == "headers" else "id"
     if groups_include:
@@ -998,9 +998,9 @@ def _precise_lookup(tables, filters, count, limit, offset, columns=None,
     label = "name" if table == "groups" else "title"
     order = "created_at DESC" if "created_at" in cols else "id"
     # `status` is what an audit of groups or tasks is actually asking about, and the
-    # reflection already says which tables have one — no per-table list to keep in step.
+    # reflection already says which tables have one, no per-table list to keep in step.
     stat = ", status" if "status" in cols else ""
-    if columns:      # same parameter, same syntax, same refusals as fetch — the columns
+    if columns:      # same parameter, same syntax, same refusals as fetch, the columns
         kind = _KIND_OF[table]
         default = [label, _PRECISE_DISP[table]] + (["status"] if stat else []) + ["id"]
         sel, err = _columns_for(table, kind, lambda c: (c, default), columns)
@@ -1049,24 +1049,24 @@ def lookup(
     """Hybrid search over Kovault. Returns a ranked CHUNKS index and (when headers are
     searched) a PAGES index to fetch from.
 
-    tables: searchable tables to hit — any of headers/tasks/decisions/sources (default headers;
+    tables: searchable tables to hit, any of headers/tasks/decisions/sources (default headers;
         `filters` mode below defaults to tasks instead if `tables` is omitted).
-    query: a plain search string ("Search for: X, Exclude: Y") — parsed into include/exclude
+    query: a plain search string ("Search for: X, Exclude: Y"), parsed into include/exclude
         terms (stopwords dropped), merged with any explicit include/exclude below.
     include/exclude: search TERMS (feed vector + BM25 + graph); exclude is BM25 must-not +
         graph negative anchor.
     groups_include/groups_exclude: membership filters over the `groups` table (names or ids),
-        NOT search terms — keep/drop rows whose entity (a header's page, or the row itself) is
+        NOT search terms: keep/drop rows whose entity (a header's page, or the row itself) is
         in those groups.
     outline_page: instead of searching, return every chunk of one page (id/index/title/blurb)
         so you can pick the right chunk in a large page.
-    scores: default off — only the fused rrf score is shown. Set true to also print the
+    scores: default off, only the fused rrf score is shown. Set true to also print the
         per-signal vec/kw/graph/trg columns (debugging ranking); costs 4 extra columns per row.
-    filters: PRECISE mode — exact/deterministic filtering instead of ranked search. A list of
+    filters: PRECISE mode, exact/deterministic filtering instead of ranked search. A list of
         {column, op, value} (op in =,!=,>,<,>=,<=,ilike,in) over the FIRST table in `tables`
         (pages/headers/tasks/decisions/sources/groups). count=true returns just the total;
         limit/offset paginate deterministically. For audits/aggregates the ranked search can't do.
-    columns: PRECISE mode only — which columns the listing shows, same syntax as `fetch`.
+    columns: PRECISE mode only, which columns the listing shows, same syntax as `fetch`.
         `["+planned_start","-summary"]` adjusts the default (every entry signed) and reaches a
         column an extension added to the table; `["title","status"]` returns exactly those (every
         entry bare). Do not mix the two forms. The ranked CHUNKS/PAGES index has a fixed shape.
@@ -1129,14 +1129,14 @@ def lookup(
         khits = _keyword_hits(table, inc_bm, exc_bm)
         try:
             thits = _trigram_hits(table, qnorm) if qnorm else {}
-        except Exception:                          # a pre-migration DB lacks *_norm cols — degrade, don't break search
+        except Exception:                          # a pre-migration DB lacks *_norm cols, degrade, don't break search
             thits = {}
         for cid in set(vhits) | set(khits) | set(thits):
             base = vhits.get(cid) or khits.get(cid) or thits.get(cid)
             page_id = base.get("page_id")
             group_entity = page_id if kind == "header" else cid
             # `groups_include or []` was asked for, so an empty resolved set means "nothing
-            # qualifies" — not "skip the filter". Keyed off the REQUEST, not off the set being
+            # qualifies", not "skip the filter". Keyed off the REQUEST, not off the set being
             # non-empty, or a group that resolves to no members returns the whole index instead.
             if groups_include and group_entity not in inc_groups:
                 continue
@@ -1263,7 +1263,7 @@ def _links_of(kind: str, rid: str) -> list[tuple[str, str]]:
 
 def _full_id(table: str, rid: str):
     """Resolve a partial id (a unique prefix) to the full uuid; a full 36-char id passes through.
-    Returns (id, error) — an ambiguous or missing prefix errors rather than guessing."""
+    Returns (id, error), an ambiguous or missing prefix errors rather than guessing."""
     s = str(rid or "")
     if not s or len(s) >= 36:
         return rid, None
@@ -1276,13 +1276,13 @@ def _full_id(table: str, rid: str):
 
 
 def _full_ids(table: str, ids: list[str]) -> tuple[dict[str, str], list[str], str | None]:
-    """Batch version of _full_id: resolves every SHORT prefix in `ids` in ONE query — a
+    """Batch version of _full_id: resolves every SHORT prefix in `ids` in ONE query, a
     full 36-char id needs no lookup, so those are filtered out first and pass straight through.
     Written for the junction rosters (a 142-member roster would otherwise be 142 round trips).
     Returns (resolved, missing, ambiguous_error):
       resolved: {given -> full id}, for a full id and for every short prefix matching exactly one row.
-      missing: given ids that matched zero rows — the caller decides what a stale id means for it.
-      ambiguous_error: set the instant ANY given id matches 2+ rows — always fatal, never a guess,
+      missing: given ids that matched zero rows, the caller decides what a stale id means for it.
+      ambiguous_error: set the instant ANY given id matches 2+ rows, always fatal, never a guess,
         same wording as _full_id, naming the offending prefix."""
     seen = list(dict.fromkeys(str(x) for x in (ids or []) if x))    # de-dup, keep order
     resolved = {i: i for i in seen if len(i) >= 36}
@@ -1307,7 +1307,7 @@ def _full_ids(table: str, ids: list[str]) -> tuple[dict[str, str], list[str], st
 
 def _resolve_roster_ids(table: str | None, ids) -> tuple[list[str], list[str]]:
     """Short-id resolution for a junction roster (blockers/members/sources, full or delta),
-    via the batch resolver. A prefix matching zero rows is dropped with a warning — the same 'stale
+    via the batch resolver. A prefix matching zero rows is dropped with a warning, the same 'stale
     id, skip it' treatment a nonexistent full id already gets from _sync_junction's exists_table
     check. A prefix matching 2+ rows is never a guess: raises, which write()'s per-block savepoint
     turns into that block's own (error: ...), same as any other dispatch failure. Returns
@@ -1324,7 +1324,7 @@ def _resolve_roster_ids(table: str | None, ids) -> tuple[list[str], list[str]]:
 
 def _cell(col: str, v) -> str:
     """One precise-mode table cell under a column mode: ids short, arrays joined, long
-    text clipped — a 50-row listing must not become the expensive part of the answer."""
+    text clipped, a 50-row listing must not become the expensive part of the answer."""
     if v is None:
         return ""
     if col == "id" or col.endswith("_id"):
@@ -1333,7 +1333,7 @@ def _cell(col: str, v) -> str:
 
 
 def _short_id(v) -> str:
-    """8-char display id for a read-path index/roster line — CHUNKS/PAGES/PAGE OUTLINE/
+    """8-char display id for a read-path index/roster line, CHUNKS/PAGES/PAGE OUTLINE/
     precise mode/blockers/blocking/group members. Never used in render.py or export.py: those
     build the entity template's own `id:` line and every export artifact, which must stay a full,
     restorable 36-char id."""
@@ -1380,14 +1380,14 @@ def fetch(
     outline: for `pages`, return a cheap chunk index (index | id | title | blurb) instead of the
     whole page: pick the one chunk you need. A whole page fetch also prints each chunk's id after its heading.
     columns: which fields to render. Omit for the full block. `["+planned_start","-blurb"]` adjusts
-        it — every entry signed — and pulls in a column an extension added to the table; `["title",
-        "status"]` returns exactly those — every entry bare. Do not mix the two forms. Name a field
+        it, every entry signed, and pulls in a column an extension added to the table; `["title",
+        "status"]` returns exactly those, every entry bare. Do not mix the two forms. Name a field
         by the key you saw (`description`) or by its column (`summary`). `id` always survives, and
         a field that is never rendered (embedding / generated data) is refused, not ignored.
         A chunk's `sources` roster (the key `write` takes) shows on a chunk fetch; `["-sources"]` drops it.
-    members: for `groups` only — forces the member roster's shape instead of the size
+    members: for `groups` only, forces the member roster's shape instead of the size
         threshold deciding it. 'full' = labels, 'ids' = ids only, 'count' = just the number, no
-        roster at all (cheapest — nothing to page through for a caller who only wants the size).
+        roster at all (cheapest, nothing to page through for a caller who only wants the size).
         Omit to keep today's behaviour (labels up to 25 members, ids only above). `columns=
         ["-members"]` drops the roster entirely first; combined with that, `members` has nothing
         left to act on and is a no-op.
@@ -1403,7 +1403,7 @@ def fetch(
     kovault://rules."""
     members = _norm_table(members)       # a double-encoding client sends '"full"'
     if members not in (None, "full", "ids", "count"):
-        return f"(fetch: members must be 'full', 'ids' or 'count' — got {members!r})"
+        return f"(fetch: members must be 'full', 'ids' or 'count', got {members!r})"
     references = _norm_table(references)
     if references not in (None, "full", "count"):
         return f"(fetch: references must be 'full' or 'count', got {references!r})"
@@ -1421,7 +1421,7 @@ def fetch(
                 lists[kind].append(rid)
         pages, headers, tasks, decisions, sources, groups = (
             lists[k] for k in ("page", "header", "task", "decision", "source", "group"))
-    # Resolved ONCE per kind — the answer is the same for every row of a table — and only when the
+    # Resolved ONCE per kind, the answer is the same for every row of a table, and only when the
     # caller asked, so the default path is untouched.
     keep: dict[str, set | None] = {}
     for kind, ids in (("page", pages), ("header", headers), ("task", tasks),
@@ -1541,14 +1541,14 @@ def fetch(
         if mem is None or members == "count":
             # count-only, or columns=["-members"] already dropped the roster: render_group
             # gets members=None so it never emits a `members:` line at all. The key must be ABSENT,
-            # not present-and-empty — an empty `members:` line is what write reads as "clear every
+            # not present-and-empty, an empty `members:` line is what write reads as "clear every
             # member" (blocks._JUNCTION_KEYS), which a count-only fetch must never trigger on a
             # round-trip. The count itself goes OUTSIDE the frontmatter fence, in the same spot the
             # ids-only note below already uses: blocks.parse_block discards anything after a
             # non-header block's closing fence, so there is nothing there to parse or warn about.
             rendered = rnd.render_group(_pick(g, keep.get("group")), None)
-            if mem is not None:      # columns didn't drop it — the count is still wanted
-                rendered += f"\n({len(roster)} members — members='full' or 'ids' lists them)\n"
+            if mem is not None:      # columns didn't drop it, the count is still wanted
+                rendered += f"\n({len(roster)} members, members='full' or 'ids' lists them)\n"
             parts.append(rendered)
             continue
         # 'ids' forces ids-only below the threshold too; 'full' forces labels above it; absent
@@ -1556,7 +1556,7 @@ def fetch(
         ids_only = members == "ids" or (members != "full" and len(roster) > _GROUP_IDS_ONLY_MAX)
         rendered = rnd.render_group(_pick(g, keep.get("group")), mem, ids_only=ids_only)
         if ids_only:
-            rendered += (f"\n({len(roster)} members, ids only — fetch each id, or use "
+            rendered += (f"\n({len(roster)} members, ids only: fetch each id, or use "
                          f"`snippet` for labels)\n")
         parts.append(rendered)
     return "\n".join(parts) if parts else "(nothing requested)"
@@ -1581,8 +1581,8 @@ def _group_members(gid: str) -> list[tuple[str, str, str]]:
 
 @mcp.tool(annotations={"readOnlyHint": True})
 def snippet(requests: list[dict]) -> str:
-    """Pull id/title/summary(or blurb) for ids or titles — to expand Related: links
-    or header/source/task references without a full fetch. requests: [{table, ids?, titles?}] —
+    """Pull id/title/summary(or blurb) for ids or titles, to expand Related: links
+    or header/source/task references without a full fetch. requests: [{table, ids?, titles?}],
     `ids` and `titles` are LISTS, even for one item (`ids: ["abc123"]`, never `id: "abc123"`); a
     singular key is silently ignored and the request returns no match. ids may be a short
     prefix, same as fetch. Titles are not unique; a title match returns every hit."""
@@ -1597,7 +1597,7 @@ def snippet(requests: list[dict]) -> str:
         ids = req.get("ids") or []
         titles = req.get("titles") or []
         if ids:
-            # batch-resolve through the same id::text LIKE path _full_id uses — never a raw
+            # batch-resolve through the same id::text LIKE path _full_id uses, never a raw
             # uuid comparison, so a malformed/short id can't crash this on an invalid-uuid cast
             # (the bug this fixes); an ambiguous prefix still errors, named, per request.
             resolved, _missing, amb_err = _full_ids(table, ids)
@@ -1669,7 +1669,7 @@ def rows(table: str, where: list[dict] | None = None, limit: int = 50) -> str:
         clause, param = _filter_clause(table, col, op, val)
         clauses.append(clause)
         params.append(param)
-    # Never SELECT * here — name the columns, which `_cols` has already stripped of vectors for
+    # Never SELECT * here: name the columns, which `_cols` has already stripped of vectors for
     # every tool at once (see the hard lock there). Listing them explicitly still matters: SELECT *
     # would go straight to the table and bypass that filter entirely.
     sql = f"SELECT {', '.join(cols)} FROM {table}"
@@ -1744,13 +1744,13 @@ def sql(query: str) -> str:
     # The gate is server-side. It used to be the plugin's PreToolUse hook, which a non-plugin
     # client simply does not run: the write filter was enforced here, but whether the tool could be
     # called at all was decided by the caller. A gate the caller controls is not a gate.
-    # Fail closed: ONLY the JSON boolean `true` opens this. Not truthiness — every other setting
+    # Fail closed: ONLY the JSON boolean `true` opens this. Not truthiness, every other setting
     # in this table is an object, so an admin reaching for the familiar shape and writing
     # {"enabled": false} would, under a truthiness test, turn raw SQL access ON while believing
     # they had turned it off. A security gate must never read a disabled value as enabled.
     if db().settings().get("debug") is not True:
         return ("(sql is off: it is a debug tool. An admin turns it on server-side with "
-                "UPDATE settings SET value='true' WHERE key='debug';  — the value must be the "
+                "UPDATE settings SET value='true' WHERE key='debug'; the value must be the "
                 "bare boolean true, not an object)")
     q = (query or "").strip().rstrip(";")
     low = q.lower()
@@ -1783,7 +1783,7 @@ def _new_entity(cur, kind: str) -> str:
 
 
 def _write_label(data: dict) -> str:
-    """Quoted human label for a write confirmation — the title / name / reference, so a write
+    """Quoted human label for a write confirmation, the title / name / reference, so a write
     echoes WHAT was written, not just an opaque id."""
     lbl = (data.get("title") or data.get("name") or data.get("reference") or "").strip()
     return f'"{lbl}"' if lbl else "(untitled)"
@@ -1817,7 +1817,7 @@ def _similar_task_warn(cur, title: str | None) -> list[str]:
             "identical): if it is the same work, update that task instead of duplicating it."]
 
 
-# Probe decisions + headers (not pages — pages has no title_norm/trgm index, and a page's
+# Probe decisions + headers (not pages, pages has no title_norm/trgm index, and a page's
 # actual content lives in its chunks, so a header hit is the more useful signal anyway; reported
 # as the page it belongs to). Same trigram mechanism as _similar_task_warn, two tables via UNION ALL.
 _TASK_HINT_SQL = (
@@ -1832,15 +1832,15 @@ _TASK_HINT_SQL = (
     f"ORDER BY sim DESC LIMIT 1"
 )
 
-# "Looks planned" = any of these three is set — someone who dated, sized or prioritized the
+# "Looks planned" = any of these three is set, someone who dated, sized or prioritized the
 # work has planned it; a bare-title inbox capture has not, and warning there would be noise.
 _PLANNED_COLS = ("deadline", "scope", "priority")
 
 
 def _task_gap_warns(cur, fields: dict, default_owner: str = "") -> list[str]:
-    """One warning pass alongside _similar_task_warn's dedupe hint — cheap, cursor-based,
+    """One warning pass alongside _similar_task_warn's dedupe hint, cheap, cursor-based,
     trigram-only (no embedding/LLM call), warns and never blocks.
-    Unlinked: the description carries no reference — no [text](kind:uuid), no [[wikilink]] — so
+    Unlinked: the description carries no reference, no [text](kind:uuid), no [[wikilink]], so
     trigram-probe the task's own title for a plausible decision/page to point at instead of
     leaving the task floating with no context.
     Unowned: the task looks planned (_PLANNED_COLS) but no `responsible` was named."""
@@ -1848,16 +1848,16 @@ def _task_gap_warns(cur, fields: dict, default_owner: str = "") -> list[str]:
     title, desc = fields.get("title"), fields.get("description")
     if title and title.strip() and not parse_links(desc) and not parse_obsidian_links(desc):
         cur.execute(_TASK_HINT_SQL, (title, title, title, title))
-        hits = cur.fetchall()      # fetchall, like _similar_task_warn — not fetchone (LIMIT 1 already caps it)
+        hits = cur.fetchall()      # fetchall, like _similar_task_warn, not fetchone (LIMIT 1 already caps it)
         if hits:
             hit = hits[0]
-            warns.append(f'no link/wikilink in description — maybe related to {hit["kind"]} '
+            warns.append(f'no link/wikilink in description, maybe related to {hit["kind"]} '
                         f'"{hit["title"]}" ({hit["id"]}, sim {hit["sim"]})?')
     if not fields.get("responsible") and any(fields.get(c) for c in _PLANNED_COLS):
         # Name the default owner the insert is about to apply. "no responsible named" alone reads
-        # as "this field is empty", but the row lands owned by the writer — a reader who believed
+        # as "this field is empty", but the row lands owned by the writer, a reader who believed
         # the warning would go looking for an unowned task that does not exist.
-        landed = f' — defaulting to "{default_owner}"' if default_owner else ""
+        landed = f', defaulting to "{default_owner}"' if default_owner else ""
         warns.append(f"planned (deadline/scope/priority set) but no responsible named{landed}"
                      ". Name the real owner if it is someone else.")
     return warns
@@ -1894,7 +1894,7 @@ def _insert_one(cur, table: str, fields: dict, user: str, actor: str) -> tuple[s
         _insert_subtype(cur, table, new_id, fields)
         text_field = "summary" if table == "sources" else "description"
         warnings += _sync_links(cur, kind, new_id, fields.get(text_field), table, text_field)
-        # embedding deferred to the worker — row acks now with embedded_at NULL
+        # embedding deferred to the worker, row acks now with embedded_at NULL
     log_edit(cur, table_name=table, row_id=new_id, operation="insert",
              edited_by=user, actor=actor, changes=fields)
     return new_id, warnings
@@ -1904,7 +1904,7 @@ _INDEX_OFFSET = 1_000_000   # temp offset to shift indexes collision-free
 
 
 def _make_room(cur, page: str, at_index: int) -> None:
-    """Open one slot at `at_index` among LIVE headers, shifting rows >= it up by one — without
+    """Open one slot at `at_index` among LIVE headers, shifting rows >= it up by one, without
     tripping the partial UNIQUE(page_id,index) WHERE trashed_at IS NULL. A plain
     `index = index + 1` can fail because Postgres updates rows in heap order and checks
     uniqueness per row; so move the live tail far out of range first, then renumber it back
@@ -1964,7 +1964,7 @@ def _insert_subtype(cur, table: str, new_id: str, f: dict) -> None:
             (new_id, f.get("type"), f.get("title"), f.get("reference"), f.get("sha256"),
              f.get("summary")))
     elif table == "tasks":
-        # priority is nullable: an unset field stays NULL, distinct from a deliberate choice —
+        # priority is nullable: an unset field stays NULL, distinct from a deliberate choice,
         # no silent 'medium' default. status keeps its 'todo' default. scope is freeform varchar(16)
         # (no enum, no default): an unset scope just stays NULL.
         cur.execute(
@@ -1994,7 +1994,7 @@ def _embed_and_set(cur, table: str, rid: str) -> None:
 
 
 def _touch_contributors(cur, *, page_id: str | None, user: str) -> None:
-    """Append `user` to pages.contributors iff absent — order-preserving (append-only list).
+    """Append `user` to pages.contributors iff absent, order-preserving (append-only list).
     Presence is tested case-INSENSITIVELY: since the person form was unified the stored casing is whatever the client
     sent, so a plain `= ANY(...)` would append `User1` next to an existing `user1`."""
     if not page_id:
@@ -2007,7 +2007,7 @@ def _touch_contributors(cur, *, page_id: str | None, user: str) -> None:
         "WHERE id=%s", (user, user, page_id))
 
 
-# What counts as "someone is working on this" — an edit to what the task SAYS. Deliberately
+# What counts as "someone is working on this", an edit to what the task SAYS. Deliberately
 # NOT priority/scope/deadline/responsible: those are triage, and a model tidying a backlog's
 # priorities during planning would otherwise mark the whole backlog in-progress. A board that lies
 # is worse than a board that is merely stale.
@@ -2017,14 +2017,14 @@ _DOING_TRIGGER_COLS = {"title", "description"}
 def _auto_doing(cur, table: str, rid: str, fieldset: dict, written: set,
                 actor: str, state_only: bool) -> list[str]:
     """Flip a `todo` task to `doing` when a person or a model edits what it says. Returns the
-    note to report — an unrequested status change the caller cannot see is a bug, not a feature.
+    note to report, an unrequested status change the caller cannot see is a bug, not a feature.
 
     NOT a trigger, deliberately: in the set_task_completed_at() style it would fire on EVERY
     UPDATE and cannot see the actor, so the phase-4 backfill, `-normalize-people`, `-relink` and
     the group archive cascade would each mass-flip a whole backlog to doing. Four gates instead:
       actor == 'script'   every janitor pass and every scripted backfill stamps it (actor_kind)
       state_only          a trash / revive / lifecycle flip is not work on the task
-      'status' in written the caller spoke about status — an explicit value always wins, including
+      'status' in written the caller spoke about status, an explicit value always wins, including
                           an explicit `status: todo` on a full fetch->edit->write round trip
       title/description   and it must have actually CHANGED (fieldset, after the no-op drop), not
                           merely been echoed back unaltered
@@ -2040,7 +2040,7 @@ def _update_one(cur, table: str, rid: str, set_fields: dict, user: str, actor: s
                 written: set | None = None):
     """Update one row on an open cursor. Returns (label, warnings, notes), or None if the row was
     missing or no valid fields were given. `written` is what the CALLER actually wrote, before
-    unchanged fields were dropped — the auto doing flip needs to tell "the block said status: todo" apart from
+    unchanged fields were dropped, the auto doing flip needs to tell "the block said status: todo" apart from
     "status was never mentioned"; it defaults to set_fields, which is already the raw input for
     every caller that does not pre-filter."""
     written = set(written if written is not None else (set_fields or {}))
@@ -2109,14 +2109,14 @@ def _rename_cascade(cur, page_id: str, new_title: str) -> None:
 
 
 # =======================================================================================
-# write — one template-upsert tool over the write path (folds what used to be five separate
-# tools: insert/update/delete/link/group, all removed once `write` covered every case but one —
+# write, one template-upsert tool over the write path (folds what used to be five separate
+# tools: insert/update/delete/link/group, all removed once `write` covered every case but one,
 # see `lookup` over the groups table for the read `group list` used to serve)
 # =======================================================================================
 
 def _row_state(cur, table: str, rid: str) -> str | None:
     """'live' / 'trashed', or None when there is no such row. One query for every table now that
-    trashed_at is universal — the pages special case is gone."""
+    trashed_at is universal, the pages special case is gone."""
     cur.execute(f"SELECT trashed_at FROM {table} WHERE id=%s", (rid,))
     r = cur.fetchone()
     return None if r is None else ("trashed" if r["trashed_at"] else "live")
@@ -2148,7 +2148,7 @@ def _trash_one(cur, table: str, rid: str, user: str, actor: str) -> str:
 
 
 def _revive_one(cur, table: str, rid: str, user: str, actor: str) -> None:
-    """Clear trashed_at — the exact inverse of _trash_one, same on every table."""
+    """Clear trashed_at, the exact inverse of _trash_one, same on every table."""
     with _state_only(cur):
         cur.execute(f"UPDATE {table} SET trashed_at=NULL WHERE id=%s", (rid,))
     log_edit(cur, table_name=table, row_id=rid, operation="update", edited_by=user, actor=actor,
@@ -2156,7 +2156,7 @@ def _revive_one(cur, table: str, rid: str, user: str, actor: str) -> None:
 
 
 # A task's LIVE home: a group_links row to a group that is neither archived nor trashed. A trashed
-# group is not a home — it is on its way out, so a task whose only other group is trashed has
+# group is not a home, it is on its way out, so a task whose only other group is trashed has
 # nowhere left to live. Evaluated AFTER the archiving UPDATE lands, so the group being archived
 # no longer counts as its own live home; that is what makes the third rule work (archiving the
 # last live group of a multi-group task archives the task, even though it was never alone).
@@ -2177,17 +2177,17 @@ def _cascade_group_archive(cur, gid: str, user: str) -> int:
     group is untouched; a task whose groups are now all archived comes along.
 
     State-only: archiving is not a content edit, so updated_at must not move and the row must not
-    look changed-this-week. the auto doing flip cannot fire here either — it lives in _update_one and this is a
-    direct UPDATE — which is deliberate: a cascade that flipped a backlog to `doing` was one of the
+    look changed-this-week. The auto doing flip cannot fire here either: it lives in _update_one and this is a
+    direct UPDATE, which is deliberate: a cascade that flipped a backlog to `doing` was one of the
     failure modes this release exists to remove.
 
     Every cascaded task gets an edit row naming the group that caused it, because otherwise an
     unarchive cannot tell a task that came along for the ride from one somebody archived on
-    purpose. A future un-cascade (NOT built — out of this release's scope) would ask:
+    purpose. A future un-cascade (NOT built, out of this release's scope) would ask:
         SELECT DISTINCT row_id FROM edits
         WHERE table_name = 'tasks' AND changes->>'cascaded_from_group' = <group id>
     and, for each, check that the row's LATEST lifecycle edit is still that cascade row before
-    reviving it — a task archived again by hand afterwards must stay archived."""
+    reviving it, a task archived again by hand afterwards must stay archived."""
     with _state_only(cur):
         cur.execute(_CASCADE_ARCHIVE_SQL, (gid,))
         ids = [str(r["id"]) for r in cur.fetchall()]
@@ -2205,8 +2205,8 @@ def _write_group(cur, rid: str | None, fields: dict, user: str, members=None,
     """Group ROW create/update + membership from a `type: group` block. `members` (entity ids;
     None = leave untouched) reconciles group_links to exactly that set; `members_add`/
     `members_remove` instead touch only the named ids, so adding one member to an 88-member
-    group is one id, not a resend of all 88 — `parse_block` already rejects a block that carries
-    both forms. Trash/revive and `lifecycle:` (archive) are NOT handled here — they run through
+    group is one id, not a resend of all 88, `parse_block` already rejects a block that carries
+    both forms. Trash/revive and `lifecycle:` (archive) are NOT handled here, they run through
     the same generic paths every other entity uses."""
     s = _canon_people_fields({k: v for k, v in fields.items()
                               if k in {"name", "type", "description", "participants",
@@ -2259,7 +2259,7 @@ def _warns(ws: list[str]) -> str:
 
 
 def _tag(notes: list[str]) -> str:
-    """Inline `[…]` note on a block's OWN line: what the caller did not ask for but got — an enum
+    """Inline `[…]` note on a block's OWN line: what the caller did not ask for but got, an enum
     value normalized, a todo task flipped to doing."""
     return ("  [" + "; ".join(notes) + "]") if notes else ""
 
@@ -2288,7 +2288,7 @@ def _has_junction(kind: str, p: dict) -> bool:
 def _sync_block_junctions(cur, kind: str, rid: str, p: dict) -> list[str]:
     """Reconcile a task's blockers / a header's sources after its row was written (gaps 2, 4).
     Groups are handled inside _write_group. No-op when the block carried no roster. Each junction
-    is either the full roster or a delta — parse_block already rejected a block carrying both.
+    is either the full roster or a delta, parse_block already rejected a block carrying both.
     Roster ids may be short prefixes: resolved via _resolve_roster_ids BEFORE the
     self-blocker filter, so a short id that names the task itself is still caught."""
     if kind == "task":
@@ -2339,12 +2339,12 @@ def _dispatch_block_inner(cur, p: dict, user: str, actor: str) -> str:
         if err:
             return f"(error: {err})"
     if kind == "edit":
-        # edits are the append-only audit log (no trashed_at) — write supports only hard delete,
+        # edits are the append-only audit log (no trashed_at): write supports only hard delete,
         # for pruning bad/noisy log rows. Delete-by-id, trashed:true required.
         if not rid:
-            return "(skip: an edit block needs an id — deletion is by id)"
+            return "(skip: an edit block needs an id, deletion is by id)"
         if not p["trashed"]:
-            return "(edits are audit-log rows — write supports only delete via trashed: true)"
+            return "(edits are audit-log rows: write supports only delete via trashed: true)"
         cur.execute("DELETE FROM edits WHERE id=%s", (rid,))
         return f"deleted edit {rid}" if cur.rowcount else f"(error: edit id {rid} not found)"
     if p["trashed"] and rid:
@@ -2366,7 +2366,7 @@ def _dispatch_block_inner(cur, p: dict, user: str, actor: str) -> str:
                     "first in a separate block, with an empty `trashed:` line first if the row is "
                     "already trashed)")
     if p["trashed"]:                                  # same on every table now
-        return _trash_one(cur, table, rid, user, actor) if rid else f"(skip: trash needs an id — {kind})"
+        return _trash_one(cur, table, rid, user, actor) if rid else f"(skip: trash needs an id, {kind})"
     if fields.get("lifecycle", _UNSET) is None:
         fields.pop("lifecycle")   # NOT NULL: an empty `lifecycle:` line means unchanged, not NULL
     notes, err = _check_enums(table, fields)          # validate/normalize enum values
@@ -2376,10 +2376,10 @@ def _dispatch_block_inner(cur, p: dict, user: str, actor: str) -> str:
     if rid:
         state = _row_state(cur, table, rid)
         if state is None:
-            return f"(error: {kind} id {rid} not found — no update; omit id to insert a new row)"
+            return f"(error: {kind} id {rid} not found, no update; omit id to insert a new row)"
         if state == "trashed":
             if not p.get("revive"):
-                return (f"(error: {kind} id {rid} is trashed — write it back with an empty "
+                return (f"(error: {kind} id {rid} is trashed: write it back with an empty "
                         f"`trashed:` line to revive it, or omit id to insert a new row)")
             _revive_one(cur, table, rid, user, actor)
             revived = True
@@ -2410,7 +2410,7 @@ def _dispatch_block_inner(cur, p: dict, user: str, actor: str) -> str:
             return f"(error: {err})"
         ins["page_id"] = pid
     if kind == "header" and not ins.get("page_id"):
-        return "(error: a header block needs page_id to insert — get it from fetch outline)"
+        return "(error: a header block needs page_id to insert: get it from fetch outline)"
     nid, warns = _insert_one(cur, table, ins, user, actor)
     warns += _sync_block_junctions(cur, kind, nid, p)         # blockers / sources on a fresh row
     return f"inserted {table} {_write_label(ins)} ({nid}){_tag(notes)}" + _warns(warns)
@@ -2465,7 +2465,7 @@ def _infer_kind(rid: str) -> str | None:
 
 @mcp.tool(annotations={"destructiveHint": True})
 def write(blocks: list[str]) -> str:
-    """Create or update entities from template blocks — the single write path.
+    """Create or update entities from template blocks, the single write path.
 
     Each element of `blocks` is ONE `---`-fenced frontmatter template, the SAME shape `fetch`
     returns, so you write what you read. `blocks` is a LIST (batch = several templates); pass one
@@ -2473,7 +2473,7 @@ def write(blocks: list[str]) -> str:
     `blocks=["---\\ntype: task\\ntitle: Ship it\\n---", "---\\ntitle: Release notes\\n---"]`
     writes two rows in one call.
 
-    - `type:` marks the kind — task / decision / source / group / header; anything else is a PAGE
+    - `type:` marks the kind, task / decision / source / group / header; anything else is a PAGE
       (whose `type:` is its free OKF page type). A chunk is `type: header` with
       `page_id`, `index`, `title`, `blurb` in the frontmatter, then the body AFTER the closing `---`.
       A chunk cannot point at a page made in the same write call: write the page first, then its
@@ -2484,7 +2484,7 @@ def write(blocks: list[str]) -> str:
       no live row is an ERROR (never a silent duplicate).
     - `trashed:` is tri-state: omit it to leave the row's trash state alone; `trashed: true` trashes
       it; an EMPTY `trashed:` line revives it. `lifecycle:` is the
-      orthogonal state: live / archived (superseded — stays fetchable, drops out of search) /
+      orthogonal state: live / archived (superseded, stays fetchable, drops out of search) /
       static (never stale). Archiving a GROUP cascades: any task of that group left with
       no live group is archived too, and says so. Unarchiving the group does not bring them back.
       Trash, revive and lifecycle changes do NOT bump `updated_at`; only content edits do, so
@@ -2525,7 +2525,7 @@ def write(blocks: list[str]) -> str:
         return "(nothing to write)"
     # Phase 1: parse + validate every block (nothing is written; the column reflection is a cached
     # read). A parse error and an over-length/denied field fail that ONE block, exactly like a
-    # dispatch error below — a typo in block 3 must not cost the other eight a round trip.
+    # dispatch error below, a typo in block 3 must not cost the other eight a round trip.
     results: list[str] = [""] * len(blocks)
     parsed: list[tuple[int, dict]] = []
     for i, b in enumerate(blocks):
@@ -2572,7 +2572,7 @@ def write(blocks: list[str]) -> str:
 
 
 # =======================================================================================
-# janitor  (server-side maintenance — needs DB access)
+# janitor  (server-side maintenance, needs DB access)
 # =======================================================================================
 
 _JANITOR_FLAGS = {"lint", "dedupe", "embed", "relink", "normalize-people"}
@@ -2707,7 +2707,7 @@ def janitor(flags: list[str] | None = None, embedding: dict | None = None) -> st
     so forward-references graph once their targets exist), -normalize-people (collapse casing
     variants of one person to the spelling the vault uses most, across
     contributors/responsible/participants/decided_by). No pass ever bumps
-    updated_at — upkeep is not a content edit. There is no delete flag — trash is terminal."""
+    updated_at, upkeep is not a content edit. There is no delete flag, trash is terminal."""
     flags = [f.lstrip("-").lower() for f in (flags or [])]
     user = "janitor"
     counts: dict = {}
@@ -2741,7 +2741,7 @@ def janitor(flags: list[str] | None = None, embedding: dict | None = None) -> st
     for p in diag["duplicate_groups_content"]:
         report.append(f'Duplicate? content overlap {p["pct"]}%: "{p["name_a"]}" ({p["id_a"]}, '
                       f'{p["size_a"]} members) / "{p["name_b"]}" ({p["id_b"]}, {p["size_b"]} '
-                      f'members) — {p["shared"]} shared')
+                      f'members), {p["shared"]} shared')
     for p in diag["duplicate_groups_name"]:
         report.append(f'Duplicate? name similarity {p["pct"]}%: "{p["name_a"]}" ({p["id_a"]}, '
                       f'{p["size_a"]} members) / "{p["name_b"]}" ({p["id_b"]}, {p["size_b"]} members)')
@@ -2782,7 +2782,7 @@ def janitor(flags: list[str] | None = None, embedding: dict | None = None) -> st
                     counts["relink"] = _janitor_relink(cur, user)
                     report.append(f"Resolved {counts['relink']} dangling wikilink edge(s).")
                 if not flags:
-                    report.append("Diagnose-only run — no changes made. "
+                    report.append("Diagnose-only run, no changes made. "
                                   "Re-run with -embed/-lint/-dedupe/-relink to act.")
             # log the run
             cur.execute(
@@ -2803,7 +2803,7 @@ def _janitor_relink(cur, user: str) -> int:
     targets exist. Reuses the insert/update resolver (_sync_links -> _convert_obsidian): it
     bypasses the write-time obsidian-ratio gate (runs on all rows), guards ambiguous single-word
     titles (_resolve_title needs exactly one live match, else stays text), and does NOT re-embed
-    — only rows whose body actually changed are rewritten, and that raw UPDATE never marks a row
+    anything: only rows whose body actually changed are rewritten, and that raw UPDATE never marks a row
     embed-stale beyond what a normal body edit would. Returns the net new graph edges."""
     cur.execute("SELECT count(*) n FROM links")
     before = int(cur.fetchone()["n"])
@@ -2838,19 +2838,19 @@ _REDUNDANT_DEPS_SQL = """
 
 
 # ---- near-duplicate groups: two independent signals, each an actionable capped list of
-# pairs — never a merge, never a trash, the comment below stands. Profiling the real vault (not
+# pairs, never a merge, never a trash, the comment below stands. Profiling the real vault (not
 # the plan's assumed example) showed content-overlap and name-similarity catch DIFFERENT pairs
 # (the real duplicate here shares zero members), so both run; neither alone would find both.
-_DUP_GROUP_PAIR_CAP = 10          # "top N worst pairs" — enough to act on, not a wall of noise
+_DUP_GROUP_PAIR_CAP = 10          # "top N worst pairs", enough to act on, not a wall of noise
 # Jaccard (shared / union), not containment: containment reads ~100% for legitimate nesting (a
 # topic that is a strict subset of its area), which would swamp the report. Restricting to pairs
 # of the SAME `type` already keeps an area/topic pair out (they're different types); 0.5 says "at
-# least half the combined membership is shared" — a coincidental overlap between unrelated groups
+# least half the combined membership is shared", a coincidental overlap between unrelated groups
 # essentially never crosses that, a real duplicate almost always does.
 _GROUP_CONTENT_OVERLAP_THRESHOLD = 0.5
 # Trigram name similarity. Tuned against a real vault: the genuine duplicate pairs there measured
 # 0.64 and 0.48, so 0.4 clears both with margin. The noise this would otherwise catch is numbered
-# benchmark series scoring 0.80-0.81 — removed by the numbered-series exclusion below, not by this
+# benchmark series scoring 0.80-0.81, removed by the numbered-series exclusion below, not by this
 # number, since raising the threshold to dodge that noise would also cut the genuine 0.48 pair.
 _GROUP_NAME_SIM_THRESHOLD = 0.4
 _ORPHAN_TASK_SAMPLE_CAP = 20      # named orphan tasks shown; the total count stays uncapped
@@ -2884,14 +2884,14 @@ def _dup_groups_by_content(cap: int = _DUP_GROUP_PAIR_CAP) -> list[dict]:
 
 
 def _dup_groups_by_name(cap: int = _DUP_GROUP_PAIR_CAP) -> list[dict]:
-    """Two live groups whose names are similar (trigram) but are NOT the same numbered series —
+    """Two live groups whose names are similar (trigram) but are NOT the same numbered series,
     stripping trailing digits/separators reduces 'run-batch-4' and 'run-batch-6' to the same stem,
     and an identical stem means series, not duplicate. Finds what content-overlap structurally
     cannot: genuine duplicate groups often share zero members. Sizes are along for context (a merge
     decision wants them) even though they play no part in the name-similarity score itself.
 
     An EMPTY group whose name matches a populated one sorts first, ahead of a higher trigram score.
-    It is the highest-confidence finding here — an abandoned shell, not a deliberate sibling — and
+    It is the highest-confidence finding here, an abandoned shell, not a deliberate sibling, and
     the cheapest to act on, since trashing it loses nothing. Without this a real family of related
     groups (`x`, `x-logic`, `x-design`, ...) fills the cap with pairs the owner created on purpose
     and pushes the abandoned one off the end, which is how a report stops being read."""
@@ -2928,12 +2928,12 @@ def _janitor_diagnose() -> dict:
         " SELECT 1 FROM headers h WHERE l.to_kind='header' AND h.id=l.to_id AND h.trashed_at IS NULL)"
         " AND l.to_kind='header'")["n"])
     redundant = int(q(f"SELECT count(*) n FROM ({_REDUNDANT_DEPS_SQL}) x")["n"])
-    # near-duplicate groups: report only — never auto-merge, since a real distinction
+    # near-duplicate groups: report only, never auto-merge, since a real distinction
     # (e.g. two same-named servers) may be intended. `write`'s members_remove: makes merging
     # by hand cheap once a human has looked at the evidence below.
     dup_content = _dup_groups_by_content()
     dup_name = _dup_groups_by_name()
-    # orphan tasks: live tasks with no graph link and no dependency edge — hard to find/trust.
+    # orphan tasks: live tasks with no graph link and no dependency edge, hard to find/trust.
     # Archived tasks are excluded: they are deliberately out of circulation, not lost.
     orphan_tasks = int(q(
         f"SELECT count(*) n FROM tasks t WHERE {_live('t')} "
@@ -3051,7 +3051,7 @@ def _janitor_dedupe(cur, user: str) -> int:
 
 
 # Every person occurrence in the vault, best spelling first per person. The winner is the casing
-# used MOST OFTEN; ties go to the earliest row that used it, then alphabetically — deterministic
+# used MOST OFTEN; ties go to the earliest row that used it, then alphabetically, deterministic
 # without needing a house style. `min(created_at)` is what makes "first seen" mean first seen.
 _PEOPLE_CENSUS_SQL = """
     WITH people AS (
@@ -3078,10 +3078,10 @@ def _janitor_normalize_people(cur, user: str) -> int:
     contributors / responsible / participants (arrays) and decided_by (scalar).
 
     The target is NO LONGER lowercase: the write boundary now keeps the case the client
-    sends, so this pass follows the vault instead of imposing a house style — the winning spelling
+    sends, so this pass follows the vault instead of imposing a house style, the winning spelling
     is the one used most often (see _PEOPLE_CENSUS_SQL). Dedupe, trimming and empty-dropping come
     from _canon_people, the same function the write boundary uses, so this pass cannot drift from
-    it — re-encoding the rule in SQL is what caused the split it exists to clean up. Only changed
+    it, re-encoding the rule in SQL is what caused the split it exists to clean up. Only changed
     rows are rewritten + logged; the janitor's state-only flag keeps updated_at untouched."""
     cur.execute(_PEOPLE_CENSUS_SQL)
     winner: dict[str, str] = {}
@@ -3105,7 +3105,7 @@ def _janitor_normalize_people(cur, user: str) -> int:
 
 
 # =======================================================================================
-# export  (no-AI OKF bundle — manifest tool + streamed-zip download route)
+# export  (no-AI OKF bundle, manifest tool + streamed-zip download route)
 # =======================================================================================
 
 def _export_scope(tables: list[str] | None, ids: list[str] | None) -> tuple[list[str], list[str] | None]:
@@ -3118,11 +3118,11 @@ def _export_scope(tables: list[str] | None, ids: list[str] | None) -> tuple[list
 def export(tables: list[str] | None = None, ids: list[str] | None = None,
            wikilinks: bool = False, group: str | None = None, linked_to: str | None = None) -> str:
     """Prepare a no-AI OKF markdown export (pages/tasks/decisions/sources/groups; default all).
-    Returns only a MANIFEST — per-table row counts plus the download path — never the file
+    Returns only a MANIFEST, per-table row counts plus the download path, never the file
     contents, so exporting never bloats context. Download the zip out of band: in Claude Code the
     plugin command /kovault:export fetches it and unzips it into the Kovault folder. Scope, narrowest wins: ids (specific rows),
     group (one group's members, exact name preferred), or linked_to (an id + its 1-hop graph
-    neighbours) — combine as needed; default is the whole table set. tables: subset to export;
+    neighbours), combine as needed; default is the whole table set. tables: subset to export;
     wikilinks: rewrite [text](kind:uuid) links to [[Title]] wikilinks in the export."""
     sel, id_list = _export_scope(tables, ids)
     if not sel:
@@ -3133,7 +3133,7 @@ def export(tables: list[str] | None = None, ids: list[str] | None = None,
     c = export_mod.counts(db(), sel, id_list)
     qs = ("tables=" + ",".join(sel) + (("&ids=" + ",".join(id_list)) if id_list else "")
           + ("&wikilinks=1" if wikilinks else ""))
-    lines = ["EXPORT MANIFEST (no file contents — download out of band)"]
+    lines = ["EXPORT MANIFEST (no file contents: download out of band)"]
     lines += [f"{t}: {c.get(t, 0)}" for t in sel]
     lines.append(f"total rows: {sum(c.values())} (+ index.md, log.md)")
     lines.append(f"download: GET /export?{qs}")
@@ -3164,7 +3164,7 @@ async def export_download(request: Request):
 
 
 # =======================================================================================
-# relocate  (no-AI folder move — rewrite source-reference prefixes; used by kovault_relocate.py)
+# relocate  (no-AI folder move, rewrite source-reference prefixes; used by kovault_relocate.py)
 # =======================================================================================
 
 def _under_folder(reference: str, folder: str) -> bool:
@@ -3239,7 +3239,7 @@ async def page_meta(request: Request):
 
 
 # =======================================================================================
-# debug-log  (opt-in query trace — written by the plugin's PostToolUse hook)
+# debug-log  (opt-in query trace, written by the plugin's PostToolUse hook)
 # =======================================================================================
 
 def _debug_log_has_call_id() -> bool:
@@ -3289,7 +3289,7 @@ async def debug_log_ingest(request: Request):
                     conn.commit()
                     return rid
                 # duration_ms is client-measured tool-call round-trip latency (plugin PostToolUse
-                # hook), NOT server compute time — do not read it as server write time.
+                # hook), NOT server compute time, do not read it as server write time.
                 cur.execute(
                     "INSERT INTO debug_log (session_id, edited_by, tool, tool_input, "
                     "result_summary, result, result_tokens, duration_ms, last_user_msg, assistant_text) "

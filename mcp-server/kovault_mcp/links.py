@@ -2,8 +2,8 @@
 
 The model just writes normal markdown; on insert/update the server parses the body/
 description for links of the form `[text](<kind>:<uuid>)` (kinds: page/header/task/decision/
-source) and diffs them into the `links` edge table. Plain http(s) links stay text — they
-never become edges. Pure module (stdlib `re` only) — unit-tested without a database.
+source) and diffs them into the `links` edge table. Plain http(s) links stay text, they
+never become edges. Pure module (stdlib `re` only), unit-tested without a database.
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import re
 
 KINDS = ("page", "header", "task", "decision", "source")
 
-# [anything](kind:uuid) — uuid validated loosely (8-4-4-4-12 hex); kind constrained.
+# [anything](kind:uuid), uuid validated loosely (8-4-4-4-12 hex); kind constrained.
 _LINK_RE = re.compile(
     r"\[[^\]]*\]\(\s*(?P<kind>page|header|task|decision|source)\s*:\s*"
     r"(?P<id>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\s*\)",
@@ -19,7 +19,7 @@ _LINK_RE = re.compile(
 )
 
 
-# [anything](kind:prefix) where prefix is a short id (4 to 35 hex digits and dashes) — the form
+# [anything](kind:prefix) where prefix is a short id (4 to 35 hex digits and dashes), the form
 # the tools print ids in. A full uuid never matches: 36 characters cannot be followed by `)` here.
 SHORT_LINK_RE = re.compile(
     r"(?P<head>\[[^\]]*\]\(\s*)(?P<kind>page|header|task|decision|source)(?P<colon>\s*:\s*)"
@@ -62,7 +62,7 @@ _OBSIDIAN_RE = re.compile(
 def parse_obsidian_links(text: str | None) -> list[tuple[str, str, str | None]]:
     """Return [(raw, target_title, alias_or_None)] for each [[...]] link, in order.
 
-    Instances (not deduped) — the ratio counts occurrences. `#heading` is dropped from the
+    Instances (not deduped), the ratio counts occurrences. `#heading` is dropped from the
     resolution target; `raw` is the exact substring to replace when converting.
     """
     if not text:

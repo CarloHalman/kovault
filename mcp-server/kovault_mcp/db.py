@@ -1,4 +1,4 @@
-"""Postgres access — a small psycopg3 connection pool plus query helpers and the settings
+"""Postgres access, a small psycopg3 connection pool plus query helpers and the settings
 loader. This is the only module that opens DB connections.
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "rrf_k": 60,
     "ladder_chunks": {"r": 0.70, "floor": 3, "cap": 9},
     "ladder_pages": {"r": 0.75, "floor": 1, "cap": 6},
-    # Must stay byte-identical to the row 02-init.sql seeds — this is the fallback used when that
+    # Must stay byte-identical to the row 02-init.sql seeds, this is the fallback used when that
     # row is missing, so a mismatch means the server silently talks to a different endpoint than
     # the one the operator configured. `http://embedding:8080` sat here for months and pointed at
     # nothing; tests/test_deploy_config.py now fails if the two drift again.
@@ -59,7 +59,7 @@ class Database:
     def query(self, sql: str, params: Any = None) -> list[dict]:
         # "cached plan must not change result type": a pooled connection prepared this statement
         # before the schema changed under it. Postgres raises once per connection, that connection
-        # re-plans, and the next attempt on it succeeds — so a column added to a LIVE server (an
+        # re-plans, and the next attempt on it succeeds, so a column added to a LIVE server (an
         # extension running its own migration, which is what the `columns` parameter exists to
         # surface) costs a retry rather than erroring until someone restarts the process.
         # Bounded by the pool size, not by 1: a retry can be handed a different stale connection,
@@ -84,7 +84,7 @@ class Database:
         return rows[0] if rows else None
 
     def settings(self) -> dict[str, Any]:
-        """Server settings merged over defaults. Read live — tiny table."""
+        """Server settings merged over defaults. Read live, tiny table."""
         merged = dict(DEFAULT_SETTINGS)
         try:
             for row in self.query("SELECT key, value FROM settings"):

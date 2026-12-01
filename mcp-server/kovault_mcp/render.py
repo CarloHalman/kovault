@@ -1,7 +1,7 @@
 """Render DB rows into the fetch output format.
 
-Reflective: the row dict handed in IS the column reflection — every caller passes a `SELECT *`
-row, which carries one key per column — so a column added to a table renders here with no code
+Reflective: the row dict handed in IS the column reflection, every caller passes a `SELECT *`
+row, which carries one key per column, so a column added to a table renders here with no code
 change, and no hand-maintained field list can drift from the schema. Three inputs decide a block:
 
   blocks.FIELD_MAP   the template-key <-> column mapping (`description`->summary, `at`->decided_at).
@@ -10,7 +10,7 @@ change, and no hand-maintained field list can drift from the schema. Three input
   _KEY_ORDER         where a known key goes. Order only; it never decides membership.
   the row itself     everything else, rendered under its own column name.
 
-Pure module — plain dicts/lists in, text out; the server supplies the row data and the junction
+Pure module, plain dicts/lists in, text out; the server supplies the row data and the junction
 rosters. That is deliberate: export.py drives the same renderer without a DB handle.
 """
 from __future__ import annotations
@@ -82,7 +82,7 @@ def _val(v) -> str:
 
 # ---- what may be SHOWN ------------------------------------------------------------------
 # This is NOT server._DENY_COLS. That set says what may not be WRITTEN, and `created_at` /
-# `updated_at` are on it while still being two of the most useful things to render — they are how
+# `updated_at` are on it while still being two of the most useful things to render, they are how
 # a model sees recency. This set is the reverse: machine state that means nothing to a reader.
 # Merge the two and you either print 4000-dim vectors into the model's context or stop printing
 # timestamps. They overlap; they are not the same rule.
@@ -90,8 +90,8 @@ _HIDE_EXACT = {"embedded_at"}
 
 
 def hidden(col: str) -> bool:
-    """Matched by the schema's naming conventions — `*_norm` for the GENERATED trigram
-    columns, `*embedding` for the halfvec ones — rather than by DB reflection, so this module
+    """Matched by the schema's naming conventions, `*_norm` for the GENERATED trigram
+    columns, `*embedding` for the halfvec ones, rather than by DB reflection, so this module
     stays pure and export.py can drive it without a DB handle. A generated or vector column that
     breaks the convention would leak into the render; pass the phase-2 reflection in if it does."""
     return col in _HIDE_EXACT or col.endswith("_norm") or col.endswith("embedding")
@@ -104,7 +104,7 @@ _META_COLS = {"id": "id", "created": "created_at", "updated": "updated_at",
 
 # Frontmatter key ORDER: identity first, then the text a reader wants next, then timestamps, then
 # state, then the row's own fields, then the junction rosters last (longest lines). Membership is
-# NOT decided here — a key missing from this tuple still renders, just after the known block.
+# NOT decided here, a key missing from this tuple still renders, just after the known block.
 _KEY_ORDER = ("type", "sourcetype", "grouptype", "title", "name", "reference", "id",
               "description", "blurb", "created", "updated", "trashed", "lifecycle", "status",
               "priority", "scope", "deadline", "completed", "at", "by", "sha256",
@@ -114,7 +114,7 @@ _KEY_ORDER = ("type", "sourcetype", "grouptype", "title", "name", "reference", "
 
 
 def column_of(kind: str, name: str) -> str:
-    """The COLUMN a rendered frontmatter key names — `description` is pages.summary, `created` is
+    """The COLUMN a rendered frontmatter key names, `description` is pages.summary, `created` is
     created_at, `at` is decided_at. A name that is already a column passes straight through, so a
     caller selecting columns can use whichever of the two they saw in the output. This is the
     same FIELD_MAP the renderer and the parser share; there is no third mapping."""
@@ -123,8 +123,8 @@ def column_of(kind: str, name: str) -> str:
 
 def _frontmatter(kind: str, row: dict, rosters: dict | None = None,
                  skip: frozenset = frozenset()) -> list[str]:
-    """The `---`-fenced block for one row, as lines. Keys are gathered in precedence order —
-    read-only metadata, then blocks.FIELD_MAP, then every remaining column the row carries — and
+    """The `---`-fenced block for one row, as lines. Keys are gathered in precedence order,
+    read-only metadata, then blocks.FIELD_MAP, then every remaining column the row carries, and
     laid out by _KEY_ORDER. `rosters` are the junction lists only the server can supply."""
     out: dict[str, str] = {}
     used = set(skip)
@@ -151,12 +151,12 @@ def render_chunk(h: dict, standalone: bool = True, ids: bool = False,
     """A chunk = its title then its body. Navigation lives in the body itself as inline
     [text](kind:uuid) links (no separate Related line, no per-chunk summary).
 
-    Standalone — a direct chunk fetch — leads with the same frontmatter every other kind gets, so
+    Standalone, a direct chunk fetch, leads with the same frontmatter every other kind gets, so
     the chunk's id, page, index and trashed/lifecycle state are visible and the block can be
     edited and written straight back. The title is a frontmatter key there, NOT a line above the
     body: everything after the fence is the body on the way back in, so repeating the title would
     graft it into the body on every round trip. Inside a full page render there is no frontmatter
-    at all — the page owns the one block, and a fence per chunk would both bury the content and
+    at all, the page owns the one block, and a fence per chunk would both bury the content and
     read as several concatenated templates when written back.
 
     ids=True (a fetch of a whole page) adds the chunk's 8 character id after its heading, so a
@@ -188,7 +188,7 @@ def render_task(t: dict, blockers: list[str] | None = None,
                 links: list[tuple[str, str]] | None = None,
                 blocking: list[str] | None = None) -> str:
     """`blockers:` = the tasks that block this one; `blocking:` = the reverse edge, the tasks this
-    one blocks. Both render `id — title`. Only `blockers:` is writable — one dependency edge
+    one blocks. Both render `id — title`. Only `blockers:` is writable, one dependency edge
     is reconciled from the dependent's side, so writing it from both would be two ways to say the
     same thing."""
     return "\n".join(_frontmatter("task", t, {

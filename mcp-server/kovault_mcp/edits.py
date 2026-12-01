@@ -11,7 +11,7 @@ also records WHY, as a flat key alongside them, so the log can be queried for it
 
 Flat rather than nested because the query that matters is an equality test on one key
 (`changes->>'cascaded_from_group' = …`); keep new reason-keys flat for the same reason. The row's
-`actor` is 'script' whenever the server, not the caller, decided — so a cascaded archive is
+`actor` is 'script' whenever the server, not the caller, decided, so a cascaded archive is
 distinguishable from a deliberate one without reading `changes` at all.
 """
 from __future__ import annotations

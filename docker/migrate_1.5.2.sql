@@ -1,4 +1,4 @@
--- Kovault 1.5.2 migration — apply to an EXISTING database. Idempotent: safe to run more than once.
+-- Kovault 1.5.2 migration: apply to an EXISTING database. Idempotent: safe to run more than once.
 -- No schema change, no data change: it redefines one function.
 --
 --   psql "$KOVAULT_DSN" -f migrate_1.5.2.sql
@@ -8,7 +8,7 @@
 -- empty search_path, so the function body could resolve neither unaccent() nor the 'unaccent'
 -- regdictionary, and every table carrying a *_norm generated column (pages, headers, tasks,
 -- decisions, sources) failed to create. The practical effect was that a Kovault backup could not
--- be restored with a plain pg_restore — the dump was fine, the restore collapsed.
+-- be restored with a plain pg_restore, the dump was fine, the restore collapsed.
 --
 -- Running this fixes the function in place, so every dump you take FROM NOW ON restores cleanly.
 --
@@ -26,7 +26,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS unaccent;
 
 -- Resolved dynamically rather than written as public.unaccent(...) so it also holds when the
--- extension lives in a non-public schema. Mirrors the block in 01-schema.sql — keep them in step.
+-- extension lives in a non-public schema. Mirrors the block in 01-schema.sql: keep them in step.
 DO $do$
 DECLARE ext_schema text;
 BEGIN

@@ -1,4 +1,4 @@
-# kovault-db image — PostgreSQL 16 + pgvector + pg_search.
+# kovault-db image, PostgreSQL 16 + pgvector + pg_search.
 #
 # Base on ParadeDB, which ships pg_search AND pgvector prebuilt, so nothing is compiled here. The
 # graph is a recursive CTE, so there is no Apache AGE.

@@ -1,13 +1,13 @@
--- Kovault database schema — PostgreSQL DDL (canonical)
+-- Kovault database schema, PostgreSQL DDL (canonical)
 --
 -- Target: PostgreSQL 16 + pgvector + pg_search. Apache AGE was dropped in
 --   favour of a recursive CTE over `links` (≤3 hops == the hop-decay cap).
 -- Ids: gen_random_uuid() (PG16 built-in). Time-ordering comes from created_at, not the uuid.
--- Container load order: 01-schema.sql (this file), then 02-init.sql (settings seed) — see docker-compose.yml.
+-- Container load order: 01-schema.sql (this file), then 02-init.sql (settings seed): see docker-compose.yml.
 --
 -- Lifecycle model, identical on every content table (pages, headers, tasks, decisions,
--- sources, groups): `trashed_at` (null = live) is the ONE trash marker — nothing is ever
--- hard-deleted — and `lifecycle` (live/archived/static) is the orthogonal state. Every trash,
+-- sources, groups): `trashed_at` (null = live) is the ONE trash marker, nothing is ever
+-- hard-deleted, and `lifecycle` (live/archived/static) is the orthogonal state. Every trash,
 -- revive and lifecycle change logs an edits row and, being a state-only write, leaves
 -- updated_at alone (see the set_updated_at() trigger at the bottom of this file).
 
@@ -16,7 +16,7 @@ CREATE EXTENSION IF NOT EXISTS vector;      -- pgvector (halfvec)
 CREATE EXTENSION IF NOT EXISTS pg_search;   -- BM25 full-text (needs shared_preload_libraries, see docker-compose.yml)
 CREATE EXTENSION IF NOT EXISTS pg_trgm;     -- trigram index for the graph anchor ILIKE (perf; stock contrib, bundled in paradedb)
 CREATE EXTENSION IF NOT EXISTS unaccent;    -- accent-folding for the normalized keyword arm
--- CREATE EXTENSION IF NOT EXISTS age;      -- graph engine — only if AGE is re-added
+-- CREATE EXTENSION IF NOT EXISTS age;      -- graph engine, only if AGE is re-added
 
 -- IMMUTABLE unaccent wrapper: bare unaccent() is only STABLE, so it cannot be used in a generated
 -- column or expression index. Naming the dictionary explicitly makes it safe to mark IMMUTABLE.
@@ -24,7 +24,7 @@ CREATE EXTENSION IF NOT EXISTS unaccent;    -- accent-folding for the normalized
 -- search_path is PINNED to the schema unaccent actually landed in, and that pin is load-bearing:
 -- pg_restore runs with an empty search_path, so an unpinned body cannot resolve either unaccent()
 -- or the 'unaccent' regdictionary, and every table below carrying a *_norm generated column fails
--- to create — the restore of a Kovault backup collapses. Resolved dynamically rather than written
+-- to create, the restore of a Kovault backup collapses. Resolved dynamically rather than written
 -- as public.unaccent(...) so it still holds when the extension lives in a non-public schema.
 DO $do$
 DECLARE ext_schema text;
@@ -188,7 +188,7 @@ CREATE TABLE header_sources (
   PRIMARY KEY (header_id, source_id)
 );
 
--- Graph edges. Polymorphic (any row kind → any row kind), so no FKs — the linking
+-- Graph edges. Polymorphic (any row kind → any row kind), so no FKs, the linking
 -- script validates targets and skips dangling links. Populated automatically by
 -- parsing markdown links out of body/description text.
 CREATE TABLE links (
@@ -201,7 +201,7 @@ CREATE TABLE links (
 );
 CREATE INDEX ON links (to_kind, to_id);                  -- reverse traversal
 
--- Every /janitor run logs here (never into decisions — knowledge stays clean).
+-- Every /janitor run logs here (never into decisions, knowledge stays clean).
 CREATE TABLE janitor_reports (
   id         uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -271,13 +271,13 @@ CREATE INDEX ON decisions USING bm25 (id, title, description)         WITH (key_
 CREATE INDEX ON sources   USING bm25 (id, title, summary, reference)  WITH (key_field='id');
 
 -- ---------------- Graph ----------------
--- links is the durable edge store. Traversal is a recursive CTE over links (≤3 hops —
+-- links is the durable edge store. Traversal is a recursive CTE over links (≤3 hops,
 -- matches the hop-decay cap); see ../mcp-server/kovault_mcp/search.py (GRAPH_BFS_SQL).
 -- No AGE: identical scores at Kovault scale, no custom image, no projection sync.
 
 -- ---------------- updated_at trigger ----------------
 -- The updated_at rule: a CONTENT write bumps updated_at; a STATE-ONLY write (trash, revive,
--- lifecycle change, every janitor pass) must not — otherwise a state flip makes the row look
+-- lifecycle change, every janitor pass) must not, otherwise a state flip makes the row look
 -- "changed this week" and marks it embed-stale via `embedded_at < updated_at` (embed_worker.py).
 -- The writer declares its own intent with `SET LOCAL kovault.state_only = 'on'` around the
 -- statement; the trigger does not try to guess. A per-table "did a content column change?" test
@@ -285,7 +285,7 @@ CREATE INDEX ON sources   USING bm25 (id, title, summary, reference)  WITH (key_
 -- generically (to_jsonb(OLD) vs to_jsonb(NEW)) would serialize a wide halfvec on every UPDATE.
 -- SET LOCAL is transaction-scoped and every server write runs in a transaction (db.py opens the
 -- pool with autocommit=False), so the flag can never leak to the next borrower of the connection.
--- A hand-written UPDATE from psql sets no flag and therefore bumps updated_at — the right default.
+-- A hand-written UPDATE from psql sets no flag and therefore bumps updated_at, the right default.
 CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $$
 BEGIN
   IF coalesce(current_setting('kovault.state_only', true), '') = 'on' THEN

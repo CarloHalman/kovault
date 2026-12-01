@@ -1,4 +1,4 @@
-# Standalone embedding service (compose project `embedding`) — its own group, on purpose.
+# Standalone embedding service (compose project `embedding`), its own group, on purpose.
 # This is a generic OpenAI-compatible embedding endpoint (Ollama). It is NOT Kovault-specific:
 # any app that joins `kovault-net` can point at http://embedding:11434/v1.
 #

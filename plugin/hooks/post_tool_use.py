@@ -107,9 +107,9 @@ def main() -> None:
         urllib.request.urlopen(req, timeout=5)
     except urllib.error.HTTPError as e:
         if e.code == 401:
-            # never the token itself — just make a wrong/stale one distinguishable from a dead
+            # never the token itself, just make a wrong/stale one distinguishable from a dead
             # server or a network blip, for anyone actually watching stderr in a debug session
-            print("kovault: debug-log 401 — check auth_token in ~/.kovault/config.json", file=sys.stderr)
+            print("kovault: debug-log 401: check auth_token in ~/.kovault/config.json", file=sys.stderr)
     except Exception:
         pass        # a logging failure must never break the turn
 

@@ -1,14 +1,14 @@
 -- Second init script (runs after 01-schema.sql on first boot). Seeds server settings.
 -- Admin-tunable later via SQL or a future admin flow.
 
--- Graph — ONLY if Apache AGE is re-added (the default build uses a recursive CTE):
+-- Graph, ONLY if Apache AGE is re-added (the default build uses a recursive CTE):
 -- LOAD 'age';
 -- SET search_path = ag_catalog, "$user", public;
 -- SELECT create_graph('kovault');   -- projected from links
 
 -- Default server settings. The `embedding` endpoint must be an OpenAI-compatible /v1/embeddings
 -- server the kovault-mcp CONTAINER can reach. The default is the bundled ../embedding/ service
--- over the shared kovault-net — no host port, so nothing else on the network can use your GPU.
+-- over the shared kovault-net, no host port, so nothing else on the network can use your GPU.
 -- Point it anywhere else (an Ollama you already run, another box) and it just works, as long as
 -- the model emits the width chosen at install time: the schema is halfvec(N) and the client only
 -- MRL-truncates DOWN, so a model narrower than N produces a vault that accepts writes and never

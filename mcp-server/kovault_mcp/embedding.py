@@ -62,7 +62,7 @@ class EmbeddingClient:
         return "[" + ",".join(repr(x) for x in vec) + "]"
 
     def embed_many(self, texts: list[str], timeout: float | None = None) -> list[str]:
-        """Batch variant of embed() — one endpoint round-trip for the whole list, results aligned
+        """Batch variant of embed(), one endpoint round-trip for the whole list, results aligned
         to the input order. Used by the background embed worker. `timeout` overrides the
         client's own for this one call."""
         return ["[" + ",".join(repr(x) for x in self._mrl_normalise(v, self.dims)) + "]"

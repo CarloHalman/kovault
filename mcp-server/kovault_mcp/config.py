@@ -1,5 +1,5 @@
 """Runtime config for the MCP server. DB credentials live ONLY here (from env / secret
-file); users' plugins never see them — they talk to the HTTP endpoint.
+file); users' plugins never see them, they talk to the HTTP endpoint.
 """
 from __future__ import annotations
 
@@ -39,8 +39,8 @@ class Config:
         the new token, roll the clients over, then drop the old one. Read from the same
         env-or-secret-file pair as the DB password, so it is one mechanism, not two.
 
-        EMPTY LIST = the server runs open. That is deliberate — an upgrade must never lock someone
-        out of their own vault, since they cannot fix it without a shell — and main.py shouts about
+        EMPTY LIST = the server runs open. That is deliberate, an upgrade must never lock someone
+        out of their own vault, since they cannot fix it without a shell, and main.py shouts about
         it at every startup."""
         return [t.strip() for t in (self.auth_token or "").split(",") if t.strip()]
 

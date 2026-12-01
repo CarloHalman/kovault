@@ -1,14 +1,14 @@
 """Parse a `write` entity template back into {kind, table, id, fields, body, trashed}.
 
 The `write` tool takes the SAME `---`-fenced frontmatter shape `fetch`/render.py emits, so the
-model writes what it reads. This module is the inverse of render.py — pure stdlib (`re`-free),
+model writes what it reads. This module is the inverse of render.py, pure stdlib (`re`-free),
 unit-tested as a round-trip. No YAML dependency: the format is render.py's own `key: value`
 frontmatter with `_q` quoting, so parsing mirrors that exactly.
 
 Kind detection: `type:` holds a literal marker for task/decision/source/group/header; a PAGE's
 `type:` instead holds its free OKF page type (note/report/…), so anything NOT a marker == page.
 
-Body: only a `header` (chunk) block has a body — everything after the SECOND `---` fence. A body
+Body: only a `header` (chunk) block has a body: everything after the SECOND `---` fence. A body
 may itself contain `---` lines; only the first two fences delimit the frontmatter.
 """
 from __future__ import annotations
@@ -35,7 +35,7 @@ FIELD_MAP = {
                  "participants": "participants", "status": "status", "lifecycle": "lifecycle"},
     "header":   {"title": "title", "blurb": "blurb", "page_id": "page_id",
                  "index": "index", "level": "level", "lifecycle": "lifecycle"},
-    "edit":     {},   # audit-log row: no writable fields — write supports only delete (trashed:true)
+    "edit":     {},   # audit-log row: no writable fields: write supports only delete (trashed:true)
 }
 # columns rendered as a ", "-joined list (render._list) -> split back to a list.
 _ARRAY_COLS = {"responsible", "participants", "contributors"}
@@ -46,15 +46,15 @@ _ARRAY_COLS = {"responsible", "participants", "contributors"}
 # Key present -> reconcile to that set (empty value clears all); key absent -> leave unchanged.
 _JUNCTION_KEYS = {"task": "blockers", "group": "members", "header": "sources"}
 
-# Each roster also takes `<key>_add:` / `<key>_remove:` — touch only the named ids, everyone
+# Each roster also takes `<key>_add:` / `<key>_remove:`, touch only the named ids, everyone
 # else on the roster is left alone (the full `<key>:` form still reconciles to an exact set).
 # Adding one id to an 88-member group is one `members_add:` line instead of resending all 88.
 
 # --- anomaly detection (F: no silent failures) -----------------------------------------
-# Keys `fetch` echoes that are read-only metadata or derived from other data — silently
+# Keys `fetch` echoes that are read-only metadata or derived from other data, silently
 # ignored on write (a full round-trip includes them; warning on each would be noise).
 # `path` is rebuilt from the page title (_insert_header / _rename_cascade) and `blocking` is the
-# reverse of `blockers`, reconciled from the dependent's side — both render, neither is written.
+# reverse of `blockers`, reconciled from the dependent's side, both render, neither is written.
 _META_KEYS = {"id", "type", "trashed", "created", "updated", "completed", "related",
               "referenced by", "path", "blocking"}
 # Keys that carry REAL data written through a different tool, not `write`. Empty now that
@@ -123,11 +123,11 @@ def _detect_anomalies(kind: str, raw: dict) -> list[str]:
             continue
         if key in _OTHER_TOOL:
             if (val or "").strip():
-                warns.append(f"'{key}' is set via {_OTHER_TOOL[key]}, not write — value dropped")
+                warns.append(f"'{key}' is set via {_OTHER_TOOL[key]}, not write, value dropped")
             continue
         meant = _hint_for(kind, key)
-        hint = f" — did you mean '{meant}'?" if meant else ""
-        warns.append(f"unknown key '{key}' for {kind}{hint} — value dropped")
+        hint = f", did you mean '{meant}'?" if meant else ""
+        warns.append(f"unknown key '{key}' for {kind}{hint}, value dropped")
     return warns
 
 
@@ -156,11 +156,11 @@ _HEX = set("0123456789abcdef")
 
 
 def _looks_uuid(x: str) -> bool:
-    """A full 36-char/4-dash uuid, or a short hex id prefix — fetch now renders those in a
+    """A full 36-char/4-dash uuid, or a short hex id prefix: fetch now renders those in a
     roster line (`blockers:`/`members:`/`sources:`), so this must recognize both to parse a
     round-tripped write back. Kept re-free (a plain hex-charset check) like the rest of this
-    module; the real id is always the first token in a segment (kind: id — title), so a
-    coincidental hex-looking title WORD is never reached — the loop breaks on the id first."""
+    module; the real id is always the first token in a segment (kind: id, title), so a
+    coincidental hex-looking title WORD is never reached, the loop breaks on the id first."""
     if len(x) == 36 and x.count("-") == 4:
         return True
     return 6 <= len(x) <= 32 and set(x.lower()) <= _HEX
@@ -171,7 +171,7 @@ def _flow_items(value: str | None) -> list[str]:
     `[a, b, c]` wrapper.
 
     The brackets are the whole point. render.py never emits them, but they are the form the tool
-    docs show and the form a model reaches for, and every consumer here splits on ',' — so without
+    docs show and the form a model reaches for, and every consumer here splits on ',', so without
     stripping them the FIRST and LAST item arrive as '[a' and 'c]'. That silently dropped ids from
     rosters and, worse, stored '[user1' as a person's name in the array columns. One strip, in the
     one place both paths split, so the two cannot drift apart again."""
@@ -184,10 +184,10 @@ def _flow_items(value: str | None) -> list[str]:
 
 def _id_list(value: str | None) -> tuple[list[str], list[str]]:
     """Parse a rendered junction roster into (entity ids, warnings). Handles every render shape:
-    'kind: id — label, ...' (members), 'id — title, ...' (blockers), 'id, ...' (sources) — take
+    'kind: id, label, ...' (members), 'id, title, ...' (blockers), 'id, ...' (sources), take
     the first uuid-looking token of each comma segment; kind/label sugar is dropped.
 
-    Splitting goes through _flow_items, so `members_add: [a, b, c]` works — see there for what the
+    Splitting goes through _flow_items, so `members_add: [a, b, c]` works: see there for what the
     brackets used to cost.
 
     A segment that carries text but yields no id is reported, never dropped in silence: a supplied
@@ -200,7 +200,7 @@ def _id_list(value: str | None) -> tuple[list[str], list[str]]:
                 ids.append(tok)
                 break
         else:
-            warns.append(f"roster entry '{seg}' has no id in it — dropped")
+            warns.append(f"roster entry '{seg}' has no id in it, dropped")
     return ids, warns
 
 
@@ -220,11 +220,11 @@ def _split(text: str) -> tuple[list[str], str]:
 def _count_extra_templates(body: str) -> int:
     """Concatenated-template guard. Every rendered template leads its frontmatter with a
     `type:` line, so a `---` fence inside `body` whose next non-blank line is a `type:` key marks
-    another `---`-fenced template joined into this one array element — `_split` only parses the
+    another `---`-fenced template joined into this one array element: `_split` only parses the
     first, and the rest would be silently swallowed into this body and lost. Counts those; a plain
     `---` body rule (next non-blank line is prose) is not one, and neither is a `---` inside a fenced
     code block (a body may show the template format it is written in).
-    `type:`-after-fence heuristic, not full fence-pair validation — a header body that
+    `type:`-after-fence heuristic, not full fence-pair validation, a header body that
     literally documents `---`/`type:` lines would false-positive; upgrade to a real fence-pair scan
     if that ever bites."""
     lines = body.splitlines()
@@ -287,7 +287,7 @@ def _frontmatter(fm_lines: list[str], warns: list[str] | None = None) -> dict:
                 # Not stored as empty: an empty full roster means "clear everything".
                 if warns is not None:
                     warns.append(f"'{k}' has a value in a shape that is not read, so it was not "
-                                 "applied — use a flow list like [id1, id2] or '- id' lines")
+                                 "applied: use a flow list like [id1, id2] or '- id' lines")
                 continue
             raw[k] = ", ".join(items)
             continue
@@ -326,7 +326,7 @@ def parse_block(text: str, kind_hint: str | None = None) -> dict:
     extra = _count_extra_templates(body)
     if extra:
         raise BlockError(
-            f"this block concatenates {extra + 1} templates — pass one '---'-fenced template per "
+            f"this block concatenates {extra + 1} templates: pass one '---'-fenced template per "
             "blocks[] element, not several joined in one string (only the first would be written)")
     fm_warns: list[str] = []
     raw = _frontmatter(fm_lines, fm_warns)
@@ -339,14 +339,14 @@ def parse_block(text: str, kind_hint: str | None = None) -> dict:
         if jkey in raw and deltas:      # both forms is an error, not a merge
             raise BlockError(
                 f"block has both '{jkey}' (full roster) and {' and '.join(deltas)} (delta) for "
-                "the same roster — send one form, not both")
+                "the same roster: send one form, not both")
     fields: dict = {}
     for key, col in FIELD_MAP[kind].items():
         if key in raw:
             val = raw[key] or None
             if col in _ARRAY_COLS and val is not None:
                 # Same splitter as the id rosters: `participants: [user1, user2]` used to store
-                # '[user1' and 'user2]' as literal names — silent corruption, not a dropped value.
+                # '[user1' and 'user2]' as literal names, silent corruption, not a dropped value.
                 val = _flow_items(val) or None
             fields[col] = val
     body_warns: list[str] = []
@@ -368,12 +368,12 @@ def parse_block(text: str, kind_hint: str | None = None) -> dict:
         # legitimately round-trips with one, so neither warns. Every other kind renders an empty
         # post-fence region and carries its prose in a frontmatter field instead.
         # Text after the fence used to be discarded without a word, so a task written with its
-        # detail in the body inserted with description NULL and still reported `inserted` — content
+        # detail in the body inserted with description NULL and still reported `inserted`, content
         # supplied, success reported, content gone. Unknown KEYS already warn; this is the same
         # mistake one line further down, and it costs the whole description, not one field.
-        tail = " — put it in 'description:' instead" if "description" in FIELD_MAP[kind] else ""
+        tail = ": put it in 'description:' instead" if "description" in FIELD_MAP[kind] else ""
         body_warns.append(
-            f"text after the closing --- is a body only on a header, not on a {kind}{tail} — dropped")
+            f"text after the closing --- is a body only on a header, not on a {kind}{tail}, dropped")
     # `trashed:` is tri-state and identical for every kind: absent -> leave the row's trash
     # state alone; truthy -> trash it; present-but-empty/false -> revive it (clear trashed_at).
     # So an unarchive/untrash is just fetch -> clear the line -> write, no separate tool.
@@ -392,13 +392,13 @@ def parse_block(text: str, kind_hint: str | None = None) -> dict:
         out["warnings"] += w
     elif jkey:
         # delta: _add/_remove only touch the named ids, everyone else on the roster is left
-        # alone — the opposite default of the full roster's empty value, which meaningfully clears
-        # everything. So an empty delta value is almost certainly a mistake, not "touch nothing" —
+        # alone, the opposite default of the full roster's empty value, which meaningfully clears
+        # everything. So an empty delta value is almost certainly a mistake, not "touch nothing",
         # warn instead of silently no-op'ing (kept asymmetric from the full-roster case on purpose).
         for dkey in (add_key, rem_key):
             if dkey in raw:
                 if not (raw[dkey] or "").strip():
-                    out["warnings"].append(f"'{dkey}' was empty — no-op")
+                    out["warnings"].append(f"'{dkey}' was empty, no-op")
                 out[dkey], w = _id_list(raw[dkey])
                 out["warnings"] += w
     return out

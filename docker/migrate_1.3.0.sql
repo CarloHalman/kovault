@@ -1,4 +1,4 @@
--- Kovault 1.3.0 migration — apply to an EXISTING database BEFORE deploying the 1.3.0 server image.
+-- Kovault 1.3.0 migration: apply to an EXISTING database BEFORE deploying the 1.3.0 server image.
 -- 01-schema.sql only runs on a fresh container, so a live DB needs these ALTERs. Idempotent: safe
 -- to run more than once. Reason it must run first: the 1.3.0 insert path writes NULL scope/priority,
 -- which the pre-1.3.0 NOT NULL constraint would reject.
@@ -38,7 +38,7 @@ CREATE TRIGGER trg_tasks_completed BEFORE INSERT OR UPDATE ON tasks
 -- unaccent is stock contrib and ships in the paradedb image; this errors loudly if absent
 -- (check first with: SELECT 1 FROM pg_available_extensions WHERE name='unaccent').
 CREATE EXTENSION IF NOT EXISTS unaccent;
--- search_path pinned to the extension's real schema — see the same block in 01-schema.sql for why
+-- search_path pinned to the extension's real schema: see the same block in 01-schema.sql for why
 -- (pg_restore runs with an empty search_path; an unpinned body makes every *_norm column below
 -- unrestorable). Resolved dynamically so it holds for a non-public extension schema too.
 DO $do$

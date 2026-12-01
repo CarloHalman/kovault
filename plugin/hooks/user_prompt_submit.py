@@ -2,7 +2,7 @@
 """UserPromptSubmit hook.
 
 When update mode = auto, inject a short harvest reminder as quiet additionalContext before
-Claude answers the new prompt — so it saves this turn's new decisions/tasks/facts to the vault
+Claude answers the new prompt, so it saves this turn's new decisions/tasks/facts to the vault
 as part of answering, not via a Stop hook that blocks after the answer already showed. A
 decision reached in plain chat (no tool call) still gets saved: the nudge fires on every
 message, not only after tool use. Stdlib only.

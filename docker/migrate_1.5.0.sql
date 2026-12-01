@@ -1,4 +1,4 @@
--- Kovault 1.5.0 migration — apply to an EXISTING database BEFORE deploying the 1.5.0 server image.
+-- Kovault 1.5.0 migration: apply to an EXISTING database BEFORE deploying the 1.5.0 server image.
 -- 01-schema.sql only runs on a fresh container, so a live DB needs these ALTERs. Idempotent: safe
 -- to run more than once. Run migrate_1.3.1.sql first if the DB has not had it (and 1.3.0 before that).
 --
@@ -10,7 +10,7 @@
 BEGIN;
 
 -- ==================== Scope becomes freeform ====================
--- tasks.scope drops the closed task_scope enum for a free varchar(16) — scope is open text
+-- tasks.scope drops the closed task_scope enum for a free varchar(16), scope is open text
 -- ("1 sprint", "2 weeks", ...), not a fixed set. Guarded: ALTER COLUMN TYPE has no IF NOT EXISTS,
 -- so only run it while the column is still the old enum type.
 DO $$
@@ -43,8 +43,8 @@ ALTER TABLE groups ADD COLUMN IF NOT EXISTS status group_status;
 -- ==================== One lifecycle model across every table ====================
 -- Two state columns, identical on all six content tables (pages, headers, tasks, decisions,
 -- sources, groups), replacing pages.freshness and groups.archived_at:
---   trashed_at  — the ONE trash marker (null = live), so every entity trashes and revives alike
---   lifecycle   — live / archived / static, orthogonal to trash
+--   trashed_at:  the ONE trash marker (null = live), so every entity trashes and revives alike
+--   lifecycle:   live / archived / static, orthogonal to trash
 -- Uniformity is the point: the reflective renderer and column reflection later in 1.5.0 assume
 -- every content table has the same shape.
 
@@ -70,13 +70,13 @@ ALTER TABLE groups    ADD COLUMN IF NOT EXISTS lifecycle lifecycle_kind NOT NULL
 
 -- The updated_at rule. One generic trigger function replaces set_updated_at() AND
 -- set_updated_at_pages(): a CONTENT write bumps updated_at, a STATE-ONLY write (trash, revive,
--- lifecycle change, every janitor pass) does not — otherwise a state flip makes the row look
+-- lifecycle change, every janitor pass) does not, otherwise a state flip makes the row look
 -- "changed this week" and marks it embed-stale via `embedded_at < updated_at`. The writer
 -- declares intent with `SET LOCAL kovault.state_only = 'on'`; the trigger never has to guess,
 -- so there is no hand-maintained per-table content-column list and no to_jsonb() of a
 -- halfvec(4000) on every UPDATE. SET LOCAL is transaction-scoped and the server pool runs with
 -- autocommit=False, so the flag cannot leak to the next borrower of a pooled connection.
--- A hand-written UPDATE from psql sets no flag and therefore bumps updated_at — correct default.
+-- A hand-written UPDATE from psql sets no flag and therefore bumps updated_at, correct default.
 -- Created BEFORE the backfill below, because the OLD pages trigger would bump updated_at on
 -- every backfilled row (its guard only skips a freshness-ONLY change).
 CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $$
@@ -99,7 +99,7 @@ DROP FUNCTION IF EXISTS set_updated_at_pages();
 -- Data migration. Guarded on the old column still existing (idempotent: a re-run skips it), and
 -- run through EXECUTE so the statements are never parsed once `freshness` is gone. set_config(
 -- ..., true) is SET LOCAL in expression form: these are state backfills, not content edits, so
--- they must not touch updated_at — the whole reason the age-derived buckets existed.
+-- they must not touch updated_at, the whole reason the age-derived buckets existed.
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.columns
@@ -129,7 +129,7 @@ ALTER TABLE groups DROP COLUMN IF EXISTS archived_at;
 DROP TYPE IF EXISTS page_freshness;
 
 -- The auto-freshness machinery is gone with the column (no hot/warm/cold to recompute), so its
--- settings rows are dead weight — including the runtime stamp the cooldown claimed.
+-- settings rows are dead weight, including the runtime stamp the cooldown claimed.
 DELETE FROM settings WHERE key IN ('freshness_days', 'freshness_auto', 'freshness_last_auto');
 
 -- ---- The scope backfill, deferred to here (see the note in the scope section) --------------------

@@ -1,7 +1,7 @@
 [project]
 name = "kovault-mcp"
 version = "1.7.0"
-description = "MCP server for Kovault — a knowledge vault; the only component that touches Postgres."
+description = "MCP server for Kovault, a knowledge vault; the only component that touches Postgres."
 license = "Apache-2.0"
 authors = [{ name = "Carlo Halman" }]
 requires-python = ">=3.11"

@@ -1,4 +1,4 @@
-# kovault-mcp — the MCP server. Holds the DB credentials; exposes the HTTP endpoint the
+# kovault-mcp, the MCP server. Holds the DB credentials; exposes the HTTP endpoint the
 # plugin connects to. The embedding model runs in its own (already-running) container and
 # is reached by URL from the settings table.
 FROM python:3.12-slim

@@ -1,7 +1,7 @@
 """Search fusion + scoring.
 
-Three signals — vector (pgvector cosine), keyword (pg_search BM25), graph (recursive CTE
-over `links`) — fused with pure unweighted RRF. RRF consumes RANKS, not raw scores, so no
+Three signals, vector (pgvector cosine), keyword (pg_search BM25), graph (recursive CTE
+over `links`), fused with pure unweighted RRF. RRF consumes RANKS, not raw scores, so no
 normalization. The cutoff ladder then trims weak tails. Page scores aggregate their headers.
 
 The math here is pure and unit-tested. The graph traversal SQL constant lives here too but
@@ -28,7 +28,7 @@ def normalize_term(s: str | None) -> str:
 # Plain-string query parsing: "Search for: X, Exclude: Y" -> (include, exclude) terms.
 # ---------------------------------------------------------------------------------------
 
-# tiny stopword set — common function words that add noise, not signal, to keyword/vector arms.
+# tiny stopword set, common function words that add noise, not signal, to keyword/vector arms.
 _STOPWORDS = {
     "a", "an", "the", "and", "or", "but", "of", "to", "in", "on", "for", "with", "at", "by",
     "from", "about", "as", "is", "are", "was", "were", "be", "been", "it", "this", "that",
@@ -65,7 +65,7 @@ def parse_search_input(text: str) -> tuple[list[str], list[str]]:
 
 def dense_ranks(scored) -> dict:
     """Assign 1-based DENSE ranks to (id, score) items: equal scores share a rank, no gaps
-    (scores [4,4,2,1] -> ranks 1,1,2,3). This is the tie policy for RRF — tied rows (very
+    (scores [4,4,2,1] -> ranks 1,1,2,3). This is the tie policy for RRF, tied rows (very
     common for the integer graph score) contribute equally instead of getting arbitrary
     distinct ranks from the sort. Returns {id: rank}. Determinism: the sort breaks score ties
     by str(id), but tied scores get the SAME rank regardless of that order.
@@ -85,7 +85,7 @@ def rrf_fuse(rank_maps: list[dict], k: int = 60) -> dict:
     """Reciprocal Rank Fusion over per-signal rank maps ({id: rank}, e.g. from dense_ranks).
 
     Each map contributes 1/(k + rank) to the ids it contains. Ids absent from a signal simply
-    get nothing from it. RRF consumes ranks, not raw scores — no normalization. Returns
+    get nothing from it. RRF consumes ranks, not raw scores, no normalization. Returns
     {id: fused_score}.
     """
     scores: dict = defaultdict(float)
@@ -159,10 +159,10 @@ def aggregate_page_signal(
 
 
 # ---------------------------------------------------------------------------------------
-# Graph traversal — recursive CTE over `links`, undirected, <= 3 hops.
+# Graph traversal, recursive CTE over `links`, undirected, <= 3 hops.
 #
 # `edges` symmetrises `links` (a non-recursive CTE) so the recursive term references the
-# working table exactly once — the form Postgres allows. `anchors` = headers whose title
+# working table exactly once, the form Postgres allows. `anchors` = headers whose title
 # ILIKEs the topic term. Returns each reached node
 # with its shortest hop distance; the caller turns hops into points max(0, 4 - hops) and
 # sums good topics minus bad topics.
