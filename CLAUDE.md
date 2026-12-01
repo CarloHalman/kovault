@@ -7,6 +7,7 @@ This repository holds the Claude Code plugin and the server it talks to. The REA
 - `plugin/`: the plugin. Plugin users get only this folder, so nothing in it may use a file outside it.
 - `.claude-plugin/marketplace.json`: the plugin index. It stays at the root: existing installs read it there.
 - `mcp-server/`: the server, a Python package. `docker/`: compose file, schema, migrations. `embedding/`: optional embedder.
+- `docs/`: longer text the README links to: server install, configuration, upgrading, layout.
 
 ## Tests
 

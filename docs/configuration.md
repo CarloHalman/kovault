@@ -1,0 +1,39 @@
+# Configuration
+
+## Plugin
+
+`~/.kovault/config.json`, written by `/kovault:setup` and changed with `/kovault:settings`. It
+holds the endpoint, your username and nickname, the update mode, the access token, the Kovault
+folder and the local debug flag.
+
+## Server
+
+- Ports: `KOVAULT_BIND` in `docker/.env` (default `127.0.0.1`).
+- Secrets: `docker/secrets/kovault_db_password.txt` and `docker/secrets/kovault_auth_token.txt`.
+  Never tracked. The token in that file has every right.
+- Embedding model and width of a new install: `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in
+  `docker/.env`. The width can be at most 4000: a larger value is refused at install.
+
+## More tokens
+
+`KOVAULT_TOKEN_LIST` in `docker/.env` adds tokens, one `label rights token` entry each, separated
+by `;`. The rights are `read`, `write` and `admin`, each including the one before:
+
+- `read`: search and fetch.
+- `write`: also `write` and `janitor`.
+- `admin`: full database access. It opens the `sql` tool and lets a token change the embedding
+  setting.
+
+See `docker/.env.example` and [`mcp-server/README.md`](../mcp-server/README.md#tokens).
+
+## Embedding and worker
+
+The `embedding` and `embed_worker` rows of the `settings` table, see
+[`embedding/README.md`](../embedding/README.md).
+
+- `embedding` holds the endpoint, the model, the dims and `embedding.timeout`, the seconds one
+  embed request may take (default 300). Change it with the `janitor` tool's `embedding` argument,
+  which checks it first and needs a token with the `admin` right.
+- `embed_worker`: `enabled` and `poll_seconds` work. `embed_worker.batch` and
+  `embed_worker.max_retries` are still stored but do nothing: the worker always sends one row per
+  request.

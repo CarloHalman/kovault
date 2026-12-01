@@ -1,0 +1,40 @@
+# Upgrading
+
+The plugin's version is `version` in `plugin/.claude-plugin/plugin.json`; the server's is `version`
+in `mcp-server/pyproject.toml`. From 1.6.0 on both carry the same number. Read
+[CHANGELOG.md](../CHANGELOG.md): one section per version with its migration steps. Read every
+section between your version and the current one, not only the newest: migrations stack. Releases
+are tagged, so `git diff v1.5.1..v1.6.0` shows everything that changed.
+
+## Restoring a backup taken before 1.5.2
+
+Dumps from 1.5.1 and earlier do not restore with a plain `pg_restore`. `f_unaccent` shipped
+without a pinned `search_path`, `pg_restore` runs with an empty one, and every table with a
+`*_norm` generated column fails to create. The dump is fine; the restore is what breaks.
+
+Run the migration against the empty target first, then restore into it:
+
+```bash
+psql "$KOVAULT_DSN" -f docker/migrate_1.5.2.sql   # on the new, empty database
+pg_restore -U kovault -d kovault your-backup.dump
+```
+
+The dump's own `CREATE FUNCTION f_unaccent` then fails with `already exists`, `pg_restore`
+carries on, and the fixed function is the one the generated columns use. Run `migrate_1.5.2.sql`
+on your live database too, so dumps you take from now on restore without this.
+
+Whatever the dump's age, read the restore log afterwards. Errors that say `already exists` are
+expected. Any other error is not. A missing vector index shows up as a failed `CREATE INDEX`,
+for example `headers_embedding_idx`. Build it by hand:
+
+```sql
+SET max_parallel_maintenance_workers = 0;   -- builds without shared memory workers
+CREATE INDEX headers_embedding_idx ON headers USING hnsw (embedding halfvec_cosine_ops);
+```
+
+## Notes
+
+BM25 (pg_search) is the one API that varies across ParadeDB releases. When keyword search errors,
+check the `USING bm25 (...) WITH (key_field='id')` indexes and the `col @@@ 'terms'` and
+`paradedb.score(id)` calls against your pinned pg_search version. Vector and graph search are
+stock.
