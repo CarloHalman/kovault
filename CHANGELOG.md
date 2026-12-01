@@ -15,6 +15,7 @@ history follows below, plugin first.
 - Docs: `docs/upgrading.md` starts with a numbered upgrade list, backup first.
 - Docs: the upgrade list warns to keep the compose project name `kovault`, or the stack starts on an empty database.
 - Docs: the upgrade list says the embedder stays as it is and nothing needs embedding again while model and width stay the same.
+- Docs: `docs/upgrading.md` has an "Upgrading from 1.5" part for the move from the former separate server repository.
 
 ## 1.7.1
 

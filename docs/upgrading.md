@@ -8,7 +8,8 @@ are tagged, so `git diff v1.5.1..v1.6.0` shows everything that changed.
 
 ## Upgrade
 
-Run these in `docker/` of your clone, in this order.
+Run these in `docker/` of your clone, in this order. Coming from the former separate server
+repository (1.5 or older)? Do [Upgrading from 1.5](#upgrading-from-15) first.
 
 Keep the compose project name `kovault` and do not use `-p`. Another name starts the stack on an
 empty database, because the data is in the volume `kovault_kovault-data`.
@@ -24,6 +25,26 @@ empty database, because the data is in the volume `kovault_kovault-data`.
 
 The embedder is not part of an upgrade. The one you run, the bundled one or your own, stays as it
 is. Nothing needs embedding again as long as the model and the vector width stay the same.
+
+## Upgrading from 1.5
+
+A 1.5 server came from the former separate server repository, which had the same `docker/` layout.
+The new repository has no `docker/.env` and no secret files, so compose refuses to start until you
+copy them. The data stays in the volume `kovault_kovault-data`. The paths below are placeholders.
+
+```bash
+# in docker/ of the old clone: back up, then stop the old stack. Never add -v.
+docker compose exec -T kovault-db pg_dump -U kovault -d kovault -Fc > backup.dump
+docker compose down
+
+# clone this repository, then copy the settings and secrets into its docker/
+git clone <this-repository-url> /path/to/kovault
+cp /path/to/old-clone/docker/.env /path/to/kovault/docker/
+cp /path/to/old-clone/docker/secrets/*.txt /path/to/kovault/docker/secrets/
+```
+
+Then follow the [Upgrade](#upgrade) list from step 3, in `/path/to/kovault/docker/`. Step 1 is done
+and the clone is fresh.
 
 ## Restoring a backup taken before 1.5.2
 
