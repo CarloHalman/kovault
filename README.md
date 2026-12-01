@@ -46,7 +46,7 @@ Give setup the endpoint `http://127.0.0.1:8000/mcp` and the token from
 `docker/secrets/kovault_auth_token.txt`. It writes a test entry and confirms it becomes searchable.
 Every step, with checks and install notes: [Server install](docs/server-install.md).
 
-## Commands
+## Features
 
 - `/kovault:setup` and `/kovault:settings`: first run, and the local config (username, nickname, update mode, endpoint, token, Kovault folder, debug).
 - `/kovault:export`: download the vault to a folder as an OKF markdown bundle, without AI.
