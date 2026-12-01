@@ -37,7 +37,7 @@ def build(**env) -> subprocess.CompletedProcess:
 
 
 class TestFreshInstallBuild(unittest.TestCase):
-    def test_defaults_match_the_running_vault(self):
+    def test_the_defaults_build(self):
         p = build()
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertNotIn("__EMBED", p.sql)
