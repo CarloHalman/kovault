@@ -1,4 +1,4 @@
-"""Bearer tokens with a label and rights (read, write, sql).
+"""Bearer tokens with a label and rights (read, write, admin).
 
 A token hands a program or a place its own access. It says nothing about who is calling: the
 user name still comes from the X-Kovault-User header. Nothing here expires; a token is removed
@@ -7,9 +7,9 @@ by deleting its entry from the list and restarting the server.
 Rights:
 - read   lookup, fetch, snippet, rows, export, and the GET /export and GET /page-meta routes
 - write  write, janitor, and the POST /relocate-sources and POST /debug-log routes
-- sql    the raw sql tool
-The rights are tiers: write includes read, and sql includes write and read. `all` is the three
-together, the same as sql. A token set the old way, with KOVAULT_AUTH_TOKEN, has all rights.
+- admin  the raw sql tool and changing the embedding setting
+The rights are tiers: write includes read, and admin includes write and read. `all` is the three
+together, the same as admin. A token set the old way, with KOVAULT_AUTH_TOKEN, has all rights.
 
 The list setting (KOVAULT_TOKEN_LIST, or KOVAULT_TOKEN_LIST_FILE) holds one entry per line, or
 entries separated by `;` so it fits one line of an env file:
@@ -17,7 +17,7 @@ entries separated by `;` so it fits one line of an env file:
     # label  rights      token
     laptop   write       <token>
     viewer   read        <token>
-    ci       sql         <token>
+    ci       admin       <token>
 
 A secret never appears in a repr, a log line or an error message here: the only thing an error
 names is the entry number and, for a duplicate, the labels.
@@ -28,10 +28,10 @@ import re
 import secrets as _secrets
 from dataclasses import dataclass, field
 
-READ, WRITE, SQL = "read", "write", "sql"
-ALL_RIGHTS = frozenset({READ, WRITE, SQL})
+READ, WRITE, ADMIN = "read", "write", "admin"
+ALL_RIGHTS = frozenset({READ, WRITE, ADMIN})
 # the rights are tiers: each one includes every right below it
-_INCLUDES = {READ: frozenset({READ}), WRITE: frozenset({READ, WRITE}), SQL: ALL_RIGHTS}
+_INCLUDES = {READ: frozenset({READ}), WRITE: frozenset({READ, WRITE}), ADMIN: ALL_RIGHTS}
 
 SHARED_LABEL = "shared"               # label of a token set the old way (KOVAULT_AUTH_TOKEN)
 MAX_LABEL = 64
@@ -41,7 +41,7 @@ MAX_LABEL = 64
 TOOL_RIGHT = {
     "lookup": READ, "fetch": READ, "snippet": READ, "rows": READ, "export": READ,
     "write": WRITE, "janitor": WRITE,
-    "sql": SQL,
+    "sql": ADMIN,
 }
 ROUTE_RIGHT = {
     "/export": READ, "/page-meta": READ,
@@ -65,7 +65,7 @@ class Token:
         return self.rights >= ALL_RIGHTS if right is None else right in self.rights
 
     def describe(self) -> str:
-        return f"{self.label} ({','.join(r for r in (READ, WRITE, SQL) if r in self.rights)})"
+        return f"{self.label} ({','.join(r for r in (READ, WRITE, ADMIN) if r in self.rights)})"
 
 
 def shared_token(secret: str) -> Token:
@@ -78,7 +78,7 @@ def as_tokens(tokens) -> list[Token]:
 
 
 def parse_rights(text: str) -> frozenset | None:
-    """`write` -> {read, write}; `sql` or `all` -> everything; None when any word is unknown."""
+    """`write` -> {read, write}; `admin` or `all` -> everything; None when any word is unknown."""
     words = {w.strip().lower() for w in text.split(",")}
     if "" in words:
         return None
@@ -107,7 +107,7 @@ def parse_token_list(text: str) -> list[Token]:
             rights = parse_rights(rights_text)
             if rights is None:
                 raise TokenListError(
-                    f"token list entry {n} ({label}): rights must be read, write, sql or all, "
+                    f"token list entry {n} ({label}): rights must be read, write, admin or all, "
                     "joined by commas")
         elif len(parts) == 2:
             label, secret = parts

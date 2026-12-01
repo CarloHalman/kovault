@@ -1,4 +1,4 @@
-"""Several bearer tokens, each with a label and rights (read, write, sql): the token list, the
+"""Several bearer tokens, each with a label and rights (read, write, admin): the token list, the
 gate in front of every route, and the rights each route needs. The rights of the MCP tools are in
 test_token_tools.py.
 
@@ -29,7 +29,7 @@ LIST = f"""
 # label  rights  token
 viewer   read    {VIEWER}
 editor   write   {EDITOR}
-analyst  sql     {ANALYST}
+analyst  admin   {ANALYST}
 robot    all     {ROBOT}
 """
 CFG = Config(auth_token=OLD, token_list=LIST)
@@ -67,15 +67,15 @@ def client(factory, mode, secret):
 
 class TestParse(unittest.TestCase):
     def test_entries_comments_and_both_separators(self):
-        toks = tk.parse_token_list("# note\n\na read,write t1\n b sql t2 ;c all t3;\n")
+        toks = tk.parse_token_list("# note\n\na read,write t1\n b admin t2 ;c all t3;\n")
         self.assertEqual([t.label for t in toks], ["a", "b", "c"])
         self.assertEqual(toks[0].rights, frozenset({"read", "write"}))
-        self.assertEqual(toks[1].rights, tk.ALL_RIGHTS)     # sql includes write and read
+        self.assertEqual(toks[1].rights, tk.ALL_RIGHTS)     # admin includes write and read
         self.assertEqual(toks[2].rights, tk.ALL_RIGHTS)
 
-    def test_write_and_sql_include_read_but_not_each_other(self):
+    def test_write_and_admin_include_read_but_not_each_other(self):
         self.assertEqual(tk.parse_rights("write"), frozenset({"read", "write"}))
-        self.assertEqual(tk.parse_rights("sql"), tk.ALL_RIGHTS)
+        self.assertEqual(tk.parse_rights("admin"), tk.ALL_RIGHTS)
         self.assertEqual(tk.parse_rights("READ"), frozenset({"read"}))
 
     def test_no_rights_given_keeps_full_rights(self):
@@ -240,7 +240,7 @@ class TestNothingLeaks(unittest.TestCase):
         line = ", ".join(t.describe() for t in TOKENS)
         self.assertIn("viewer (read)", line)
         self.assertIn("editor (read,write)", line)
-        self.assertIn("analyst (read,write,sql)", line)
+        self.assertIn("analyst (read,write,admin)", line)
         for secret in ALL_SECRETS:
             self.assertNotIn(secret, line)
 

@@ -14,7 +14,7 @@ class SetupEmbedding(unittest.TestCase):
     def test_janitor_check_and_set(self):
         self.assertIn("`Embedding check` lines", TEXT)
         self.assertIn('`embedding: {"endpoint": "<url>"}`', TEXT)
-        self.assertIn("`sql` right", TEXT)
+        self.assertIn("`admin` right", TEXT)
 
 
 if __name__ == "__main__":

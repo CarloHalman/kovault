@@ -1,5 +1,5 @@
 """Issue 133: the janitor checks the embedder, and changes the embedding setting only after the
-same check and only for a token with the sql right."""
+same check and only for a token with the admin right."""
 import contextlib
 import unittest
 
@@ -98,11 +98,11 @@ class TestSet(Base):
         self.assertIsNone(self.db.stored)
         self.assertIn("Embedding setting NOT changed.", lines)
 
-    def test_needs_the_sql_right(self):
+    def test_needs_the_admin_right(self):
         sv._caller_token = lambda: tk.Token("agent", frozenset({tk.READ, tk.WRITE}), "x")
         lines, stored = sv._set_embedding({"endpoint": "http://192.0.2.5:11434"})
         self.assertIsNone(stored)
-        self.assertIn("needs the sql right", lines[0])
+        self.assertIn("needs the admin right", lines[0])
 
     def test_model_change_refused_once_rows_are_embedded(self):
         self.db.embedded = True

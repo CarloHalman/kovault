@@ -7,7 +7,7 @@ group) plus `janitor` (server-side because it needs DB access, which only this s
 Identity: `edited_by`/`actor` are NOT model-set. The plugin injects them out-of-band via
 `X-Kovault-User` / `X-Kovault-Actor` HTTP headers (set by /setup); we fall back to env defaults.
 Those headers are CLAIMED identity, not proven: anyone holding a token can send any name. A
-token carries a label and rights (read, write, sql), see tokens.py; it hands a program or a place
+token carries a label and rights (read, write, admin), see tokens.py; it hands a program or a place
 its own access and says nothing about who is calling.
 """
 from __future__ import annotations
@@ -2626,11 +2626,11 @@ def _embedding_check() -> list[str]:
 
 def _set_embedding(change: dict) -> tuple[list[str], dict | None]:
     """Check a new `embedding` setting and store it when it works. Returns the report lines and
-    the stored setting, or None when it was refused. Needs the sql right: the setting decides how
+    the stored setting, or None when it was refused. Needs the admin right: the setting decides how
     the whole vault is embedded."""
     token = _caller_token()
-    if token is not None and not token.allows(tk.SQL):
-        return [f"Embedding setting NOT changed: this token ({token.label}) needs the sql right to "
+    if token is not None and not token.allows(tk.ADMIN):
+        return [f"Embedding setting NOT changed: this token ({token.label}) needs the admin right to "
                 f"change it and has {token.describe()}."], None
     unknown = sorted(set(change) - _EMBEDDING_KEYS)
     if unknown:
@@ -2676,7 +2676,7 @@ def janitor(flags: list[str] | None = None, embedding: dict | None = None) -> st
     and the report says whether it answered and whether its vector width fits the database.
     embedding: change the `embedding` server setting, any of {endpoint, model, dims, timeout}; the
     rest keeps its value. The new setting is checked first the same way and stored only when it
-    works. Needs a token with the sql right. A model change is refused once rows are embedded.
+    works. Needs a token with the admin right. A model change is refused once rows are embedded.
     Flags opt into work: -lint (renumber header indexes + prune redundant
     parent/grandparent task-dependency edges), -dedupe (merge
     duplicate sources by sha256 and identical headers -> trash losers), -embed (re-embed rows

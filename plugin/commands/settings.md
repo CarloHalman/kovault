@@ -29,11 +29,11 @@ Change the user's **local** Kovault config (per-user, on this machine).
    `debug` setting is on, and the text joins that row. If the user is toggling debug, confirm on or
    off explicitly; it stays off unless they ask for it.
    The raw read-only `sql` tool does not depend on this flag: the server opens it only when its own
-   `debug` setting is on and only for a token with the `sql` right. Turning debug on here does not
+   `debug` setting is on and only for a token with the `admin` right. Turning debug on here does not
    unlock `sql`.
 
 Note: this command changes the local config only. Server settings (search tuning, the embedding)
 live on the server and are the same for every user. The embedding endpoint, model, width and
 `timeout` (seconds per embed request, default 300) change through the `janitor` tool's `embedding`
 argument: the server checks the new setting before it stores it, and it needs a token with the
-`sql` right. A bare `/mcp__kovault__janitor` run shows whether the current setting works.
+`admin` right. A bare `/mcp__kovault__janitor` run shows whether the current setting works.

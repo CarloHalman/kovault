@@ -58,7 +58,7 @@ there genuinely is no token, set `"auth_token": ""` — the hooks and the MCP re
 simply send no header, which matches a server running open.
 
 A server can also hold more tokens, each with a label and its own rights: `read` (search and
-fetch only), `write` (also write and janitor) and `sql` (also the sql tool). The server's owner sets
+fetch only), `write` (also write and janitor) and `admin` (also the sql tool and the embedding setting). The server's owner sets
 them in `docker/.env` as `KOVAULT_TOKEN_LIST`, see `docker/.env.example`; the shared token in
 `docker/secrets/kovault_auth_token.txt` keeps full rights. A token from that list goes in
 `auth_token` like any other. A call it may not make is refused with a message that names the
@@ -154,7 +154,7 @@ bare `/mcp__kovault__janitor` run lists the rows given up on.
    - **Unreachable, no answer, or the wrong endpoint**: call `janitor` with
      `embedding: {"endpoint": "<url>"}` (add `"timeout": <seconds>` for a slow processor
      embedder). The server checks the new setting the same way and stores it only when it works.
-     Changing the setting needs a token with the `sql` right; with any other token the server
+     Changing the setting needs a token with the `admin` right; with any other token the server
      refuses and the server's owner has to make the change.
    - **The model sends fewer numbers than the columns hold**: **refuse it and say why.** The client
      only truncates down and cannot pad a short vector, so a narrower model gives a vault that
