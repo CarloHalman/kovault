@@ -56,6 +56,10 @@ the `embedding` setting, and why the bundled service publishes no host port:
 [`embedding/README.md`](../embedding/README.md). Its steps start from the repository root, so
 `cd ..` first and `cd docker` again for step 4.
 
+The bundled service runs on the CPU, so it starts on any machine. On a host with an NVIDIA GPU and
+the NVIDIA Container Toolkit, add the GPU file to every `docker compose` command in `embedding/`:
+`docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d`.
+
 ## 4. Choose what the ports are exposed to
 
 ```bash

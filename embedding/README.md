@@ -40,10 +40,19 @@ docker compose exec embedding ollama pull qwen3-embedding:0.6b
 
 Ollama then serves the OpenAI-compatible API at `http://embedding:11434/v1`, reachable only from
 containers on `kovault-net`. It publishes no host port. Ollama has no authentication of its own, so
-a published port would hand your GPU and model store to anyone who can reach the machine. The
+a published port would hand your CPU, GPU and model store to anyone who can reach the machine. The
 shared network gives `kovault-mcp` the access it needs without that exposure.
 
-CPU-only host? Delete the `deploy.resources` block in `docker-compose.yml`.
+It runs on the CPU by default, so the commands above work on any machine. With an NVIDIA GPU and the
+NVIDIA Container Toolkit installed, start it with the GPU file as well, and use the same two `-f`
+flags for every later `docker compose` command in this folder:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+```
+
+The GPU is used only while embedding. `OLLAMA_KEEP_ALIVE` unloads the model from memory five
+minutes after the last request.
 
 ## Point Kovault at it
 

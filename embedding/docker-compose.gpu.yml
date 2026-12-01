@@ -1,0 +1,13 @@
+# Adds an NVIDIA GPU to the embedder. Use it together with the main file:
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+# It needs the NVIDIA Container Toolkit on the host. Without it, run the main file alone: the
+# embedder then uses the CPU.
+services:
+  embedding:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

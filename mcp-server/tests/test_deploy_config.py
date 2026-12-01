@@ -87,6 +87,21 @@ class TestExposure(unittest.TestCase):
         self.assertIn("KOVAULT_BIND=127.0.0.1", (DOCKER / ".env.example").read_text())
 
 
+class TestEmbedderRunsOnCpuByDefault(unittest.TestCase):
+    """Issue 179: the default compose file must start on a machine without an NVIDIA GPU."""
+
+    def test_the_default_file_reserves_no_device(self):
+        for name, svc in compose(EMBEDDING / "docker-compose.yml")["services"].items():
+            self.assertNotIn("deploy", svc, name)
+
+    def test_the_gpu_file_reserves_the_gpu_for_the_same_service(self):
+        gpu = compose(EMBEDDING / "docker-compose.gpu.yml")["services"]
+        self.assertEqual(set(gpu), set(compose(EMBEDDING / "docker-compose.yml")["services"]))
+        device = gpu["embedding"]["deploy"]["resources"]["reservations"]["devices"][0]
+        self.assertEqual(device["driver"], "nvidia")
+        self.assertIn("gpu", device["capabilities"])
+
+
 class TestSharedNetwork(unittest.TestCase):
     def test_both_projects_join_it_and_neither_owns_it(self):
         for path in (DOCKER / "docker-compose.yml", EMBEDDING / "docker-compose.yml"):
