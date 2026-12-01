@@ -1,0 +1,42 @@
+# Publish to GitHub. Every repository gets this file from the template and never edits it.
+# Started by hand only, on main (Forgejo's Run workflow button with the ref main). It does nothing until the owner switches the
+# repository on with three settings: the topic publish-github, the repository variable PUBLISH_GITHUB_REPO (the GitHub
+# repository, owner/name) and the repository secret PUBLISH_GITHUB_TOKEN (a token that may push to that repository only).
+# The run stops with one CI-CHECK line and pushes nothing when the ref is not main, the starter is not in OWNERS (a list in the
+# trusted runner's env file) or the run is a rerun, the topic is missing, the variable or the secret is missing, or the variable
+# is not owner/name. Then the secrets rescan and the personal data rescan run with the current rules and names list over every
+# commit of main and every tag in main, not only the new ones, so a name added to the list after a release still blocks the next
+# publish. Any finding stops the run and pushes nothing. When both are clean, main and the tags in main go to GitHub in one push,
+# all or nothing, never with force, never dev or another branch; a push GitHub refuses ends the run red with its reason.
+# It runs on the trusted runner (the names list token is in its env file) and runs no code of the repository: no checkout, no
+# hook, no git setting of the repository or the runner. The token reaches ci-entry in the environment of the one step and goes
+# to git only as an extra header for the GitHub address, never in a command line, the log or a file.
+# The variable and the secret do not start with GITHUB_: Forgejo refuses names that start with GITHUB_, GITEA_ or FORGEJO_.
+name: publish
+
+on: workflow_dispatch
+
+# One queue per repository: a second start waits for the first and never stops it.
+concurrency:
+  group: publish-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  ENTRY_SERVER_URL: ${{ github.server_url }}
+  ENTRY_REPOSITORY: ${{ github.repository }}
+  ENTRY_REF: ${{ github.ref }}
+  ENTRY_HEAD_SHA: ${{ github.sha }}
+  ENTRY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_number }}
+  ENTRY_TOKEN: ${{ github.token }}
+  ENTRY_ACTOR: ${{ github.actor }}
+  ENTRY_ATTEMPT: ${{ github.run_attempt }}
+
+jobs:
+  publish:
+    runs-on: ci-trusted
+    timeout-minutes: 30
+    steps:
+      - run: ci-entry publish
+        env:
+          ENTRY_PUBLISH_REPO: ${{ vars.PUBLISH_GITHUB_REPO }}
+          ENTRY_PUBLISH_TOKEN: ${{ secrets.PUBLISH_GITHUB_TOKEN }}
