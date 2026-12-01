@@ -69,13 +69,11 @@ missing right, and with a `read` token the test write in step 7 is refused by de
 
 Only if the backend is on this machine (otherwise ask them to confirm the endpoint over there).
 
-First ask which embedding model and vector width they want. Offer the default, `qwen3-embedding:0.6b`
-at 1024, which runs on a CPU. Tell them plainly that a bigger model buys discrimination on
-paraphrase heavy queries rather than speed, and that changing the model later means a full re-embed.
-The width can be at most 4000, the limit of the vector index; the build refuses a larger value.
-Write the answers as `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in `docker/.env` before the
-database is first created: the vector columns are built at that width, and the server's `embedding`
-setting starts with that model and width and the endpoint `http://embedding:11434`.
+The server was created with its model and vector width when the stack first started, and the width
+cannot change afterwards. Do not ask which model or width they want. Step 7 shows what the server
+uses (the janitor's `Embedding check` lines). If they want another model, point them to
+`docs/server-install.md` and `docs/configuration.md`: `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS`
+in `docker/.env`, set before the first start.
 
 Then ask whether they already run an embedding endpoint or want the bundled one:
 
@@ -160,9 +158,8 @@ bare `/mcp__kovault__janitor` run lists the rows given up on.
      refuses and the server's owner has to make the change.
    - **The model sends fewer numbers than the columns hold**: **refuse it and say why.** The client
      only truncates down and cannot pad a short vector, so a narrower model gives a vault that
-     accepts every write and never becomes searchable. If the database is not yet created, offer
-     to set `KOVAULT_EMBED_DIMS` to the model's width instead. On an existing database, changing the
-     width means a migration and a full re-embed; do not offer that here. The server also refuses a
+     accepts every write and never becomes searchable. The database already exists, so the
+     width cannot change: changing it means a migration and a full re-embed; do not offer that here. The server also refuses a
      model change once rows are embedded, for the same reason.
 2. `write` a task titled `kovault setup probe <random 6 chars>`.
 3. Wait about 10 seconds (writes are fire and forget; the embed worker polls every 3 seconds). The

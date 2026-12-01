@@ -12,7 +12,7 @@ folder and the local debug flag.
 - Secrets: `docker/secrets/kovault_db_password.txt` and `docker/secrets/kovault_auth_token.txt`.
   Never tracked. The token in that file has every right.
 - Embedding model and width of a new install: `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in
-  `docker/.env`. The width can be at most 4000: a larger value is refused at install.
+  `docker/.env`, set before the first start. The width cannot change afterwards, and `/kovault:setup` does not ask for it. It can be at most 4000: a larger value is refused at install.
 
 ## More tokens
 

@@ -53,7 +53,7 @@ chose. The file must exist, or compose refuses to start.
 ## 3. Embedding
 
 The server needs an OpenAI compatible `/v1/embeddings` endpoint whose model you choose before the
-first start (`KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in `.env`, default
+first start (`KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in `.env`; the width cannot change after it, and `/kovault:setup` does not ask for it; default
 `qwen3-embedding:0.6b` at 1024): the bundled service or your own. The width can be at most 4000,
 and the install refuses more, because the vector index cannot hold wider vectors. Setup, models,
 the `embedding` setting, and why the bundled service publishes no host port:

@@ -31,6 +31,7 @@ cd ../docker
 openssl rand -base64 32 > secrets/kovault_db_password.txt
 openssl rand -base64 32 > secrets/kovault_auth_token.txt
 cp .env.example .env
+# Another embedding model or width? Set KOVAULT_EMBED_MODEL and KOVAULT_EMBED_DIMS in .env now: the width cannot change after the first start.
 docker compose up --build -d
 ```
 
