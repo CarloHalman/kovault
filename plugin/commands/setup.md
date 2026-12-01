@@ -72,6 +72,7 @@ Only if the backend is on this machine (otherwise ask them to confirm the endpoi
 First ask which embedding model and vector width they want. Offer the default, `qwen3-embedding:0.6b`
 at 1024, which runs on a CPU. Tell them plainly that a bigger model buys discrimination on
 paraphrase heavy queries rather than speed, and that changing the model later means a full re-embed.
+The width can be at most 4000, the limit of the vector index; the build refuses a larger value.
 Write the answers as `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in `docker/.env` before the
 database is first created: the vector columns are built at that width, and the server's `embedding`
 setting starts with that model and width and the endpoint `http://embedding:11434`.

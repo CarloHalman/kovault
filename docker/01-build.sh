@@ -11,6 +11,10 @@ dims=${KOVAULT_EMBED_DIMS:-1024}
 case "$dims" in
   ''|*[!0-9]*|0*) echo "KOVAULT_EMBED_DIMS must be a positive whole number, got '$dims'" >&2; exit 1 ;;
 esac
+# pgvector builds an HNSW index on halfvec columns only up to 4000 numbers. A wider value would stop the schema half way.
+if [ "${#dims}" -gt 4 ] || [ "$dims" -gt 4000 ]; then
+  echo "KOVAULT_EMBED_DIMS must be at most 4000 (the limit of the vector index), got '$dims'" >&2; exit 1
+fi
 case "$model" in
   ''|*[!A-Za-z0-9._:/@-]*) echo "KOVAULT_EMBED_MODEL has characters that are not allowed: '$model'" >&2; exit 1 ;;
 esac

@@ -14,6 +14,8 @@ import math
 
 import httpx
 
+MAX_DIMS = 4000     # pgvector builds an HNSW index on halfvec columns only up to this width
+
 
 class EmbeddingClient:
     def __init__(self, endpoint: str, model: str, dims: int = 4000, timeout: float = 60.0):

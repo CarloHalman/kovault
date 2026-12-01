@@ -38,6 +38,7 @@ from . import rules
 from . import search as se
 from .db import Database
 from .edits import log_edit
+from .embedding import MAX_DIMS as MAX_EMBED_DIMS
 from .embedding import EmbeddingClient
 from .links import SHORT_LINK_RE, parse_links, parse_obsidian_links
 from . import tokens as tk
@@ -2664,6 +2665,9 @@ def _set_embedding(change: dict) -> tuple[list[str], dict | None]:
     except (TypeError, ValueError):
         return ["Embedding setting NOT changed: dims must be a whole number and timeout a number "
                 "of seconds."], None
+    if not 0 < new["dims"] <= MAX_EMBED_DIMS:
+        return [f"Embedding setting NOT changed: dims must be between 1 and {MAX_EMBED_DIMS}, the "
+                f"limit of the vector index, and {new['dims']} is not."], None
     if new.get("model") != current.get("model") and _any_embedded():
         return [f"Embedding setting NOT changed: the model would change from {current.get('model')} "
                 f"to {new.get('model')}, and rows are already embedded with the old one. Vectors of "
