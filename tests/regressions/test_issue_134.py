@@ -10,7 +10,7 @@ class SetupRepository(unittest.TestCase):
         self.assertNotIn("kovault-backend", TEXT)
 
     def test_points_at_server_install(self):
-        self.assertIn("*Server install* in the README", TEXT)
+        self.assertIn("docs/server-install.md", TEXT)
 
 
 if __name__ == "__main__":

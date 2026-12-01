@@ -8,9 +8,9 @@ First-run setup for Kovault. Work through this with the user, it is a conversati
 script to run at them. Two of the steps (exposure, embedding) are decisions they should
 understand before agreeing to, so explain the choice in one sentence and let them answer.
 
-Prerequisite: the Kovault **server** is running (see *Server install* in the README of the
-`kovault` repository, https://github.com/CarloHalman/kovault). If it is not, stop and point them
-there first.
+Prerequisite: the Kovault **server** is running (see `docs/server-install.md` in the `kovault`
+repository, https://github.com/CarloHalman/kovault/blob/main/docs/server-install.md). If it is not,
+stop and point them there first.
 
 ## 1. Collect the basics
 

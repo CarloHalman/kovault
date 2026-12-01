@@ -7,8 +7,8 @@ ROOT = Path(__file__).resolve().parents[2] / "plugin/commands"
 
 class EmbeddingTimeoutDocs(unittest.TestCase):
     def test_server_settings(self):
-        # the server settings moved from the settings command to the README (issue 138)
-        text = (ROOT.parents[1] / "README.md").read_text()
+        # the server settings are described in the configuration page of the docs
+        text = (ROOT.parents[1] / "docs/configuration.md").read_text()
         self.assertIn("embedding.timeout", text)
         self.assertIn("embed_worker.batch", text)
         self.assertIn("embed_worker.max_retries", text)
