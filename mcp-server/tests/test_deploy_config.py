@@ -102,6 +102,16 @@ class TestEmbedderRunsOnCpuByDefault(unittest.TestCase):
         self.assertIn("gpu", device["capabilities"])
 
 
+class TestDatabaseHealthCheck(unittest.TestCase):
+    """Issue 183: the check must not pass while the first boot init server runs, and that server
+    listens on the local socket only."""
+
+    def test_the_check_goes_over_tcp(self):
+        test = compose(DOCKER / "docker-compose.yml")["services"]["kovault-db"]["healthcheck"]["test"]
+        self.assertIn("pg_isready", test[-1])
+        self.assertRegex(test[-1], r"-h 127\.0\.0\.1")
+
+
 class TestSharedNetwork(unittest.TestCase):
     def test_both_projects_join_it_and_neither_owns_it(self):
         for path in (DOCKER / "docker-compose.yml", EMBEDDING / "docker-compose.yml"):

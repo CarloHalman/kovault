@@ -44,7 +44,10 @@ services:
     secrets:
       - kovault_db_password
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kovault -d kovault"]
+      # Over TCP on purpose. On first boot the entrypoint runs a temporary server that listens on
+      # the local socket only, while it runs the init scripts. A check over the socket passes then,
+      # and kovault-mcp starts before the real server is up. TCP answers only from the real one.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U kovault -d kovault"]
       interval: 5s
       timeout: 5s
       retries: 20
