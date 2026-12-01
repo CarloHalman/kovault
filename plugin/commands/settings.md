@@ -11,6 +11,8 @@ Change the user's **local** Kovault config (per-user, on this machine).
    To move the Kovault folder itself, run the relocate script instead of editing vault_path:
    `-move <path>` moves the folder and rewrites the source references in the vault, `-new <path>`
    starts an empty folder and leaves the old one. Both update the config.
+   If `-move` moved the folder but could not rewrite the references (server down), run the same
+   command again: it finishes the rewrite and does not move the folder twice.
    ```
    "$(command -v python3 || command -v python)" "${CLAUDE_PLUGIN_ROOT}/scripts/kovault_relocate.py" -move <path>
    ```

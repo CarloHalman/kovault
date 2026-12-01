@@ -80,6 +80,15 @@ def main() -> None:
         return
 
     # -move
+    pending = cfg.get("relocate_pending")
+    if pending:                                  # an earlier -move got as far as the folder only
+        print(f"an earlier move of {pending['old']} to {pending['new']} is not finished: "
+              "the folder moved, the references in the vault were not rewritten", file=sys.stderr)
+        if Path(pending["new"]) != target:
+            print(f"finishing that first; {target} is ignored. Run -move again afterwards if you "
+                  "still want it.", file=sys.stderr)
+        finish_rewrite(cfg)
+        return
     if not str(old) or not old.exists():
         sys.exit(f"current vault_path {old!s} not found; nothing to move")
     if target.exists() and any(target.iterdir()):
@@ -87,16 +96,26 @@ def main() -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(old), str(target))
     cfg["vault_path"] = str(target)
+    cfg["relocate_pending"] = {"old": str(old), "new": str(target)}   # kept until the rewrite works
     save_config(cfg)
     print(f"moved {old} -> {target}")
+    finish_rewrite(cfg)
+
+
+def finish_rewrite(cfg: dict) -> None:
+    """Rewrite the references in the vault for the move recorded in config.relocate_pending, then
+    forget it. On failure the record stays, so running -move again finishes the job."""
+    pending = cfg["relocate_pending"]
     try:
-        res = rewrite_refs(cfg.get("endpoint", ""), str(old), str(target), cfg.get("username"),
-                           cfg.get("auth_token"))
-        print(f"rewrote {res.get('updated', 0)} DB source reference(s) under the old path")
-    except Exception as e:  # folder already moved; make the DB step recoverable, do not crash
-        print(f"WARNING: folder moved but DB reference rewrite failed: {e}", file=sys.stderr)
-        print("fix later: re-run once the server is reachable, or repair refs via the Kovault tools.",
-              file=sys.stderr)
+        res = rewrite_refs(cfg.get("endpoint", ""), pending["old"], pending["new"],
+                           cfg.get("username"), cfg.get("auth_token"))
+    except Exception as e:                       # the folder is already moved: stay recoverable
+        sys.exit(f"the folder moved, but rewriting the references in the vault failed: {e}\n"
+                 "Run the same -move command again once the server is reachable: it finishes the "
+                 "rewrite and does not move the folder again.")
+    del cfg["relocate_pending"]
+    save_config(cfg)
+    print(f"rewrote {res.get('updated', 0)} source reference(s) in the vault under the old path")
 
 
 if __name__ == "__main__":
