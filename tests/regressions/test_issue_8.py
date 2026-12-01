@@ -1,4 +1,4 @@
-"""Issue 8: setup uses repository relative paths, not the old backend repository prefix."""
+"""Issue 8: setup uses repository relative paths, not the path prefix of the former separate server repository."""
 import unittest
 from pathlib import Path
 

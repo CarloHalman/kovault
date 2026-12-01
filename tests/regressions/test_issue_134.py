@@ -1,4 +1,4 @@
-"""Issue 134: setup points at the kovault repository, not the retired kovault-backend one."""
+"""Issue 134: setup points at this repository, not at the former separate server repository."""
 import unittest
 from pathlib import Path
 
