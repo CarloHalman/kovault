@@ -94,8 +94,8 @@ class TestBothProtocolEras(Base):
 
 
 class TestToolAnnotations(Base):
-    READ_ONLY = {"lookup", "fetch", "snippet", "rows", "sql", "export"}
-    DESTRUCTIVE = {"write", "janitor"}
+    READ_ONLY = {"lookup", "fetch", "snippet", "rows", "export"}
+    DESTRUCTIVE = {"write", "janitor", "sql"}
 
     def test_the_hints_are_listed_in_each_era(self):
         headers = {"Authorization": f"Bearer {TOKEN}"}

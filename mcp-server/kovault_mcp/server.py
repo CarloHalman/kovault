@@ -1714,15 +1714,17 @@ def _sql_code_only(q: str) -> str:
     return "".join(out)
 
 
-@mcp.tool(annotations={"readOnlyHint": True})
+@mcp.tool(annotations={"destructiveHint": True})
 def sql(query: str) -> str:
-    """Debug only: run a raw READ-ONLY SQL query (SELECT / WITH) against the Kovault DB, to experiment
-    with retrieval the fixed tools don't express — so we can compare your queries to them. Off
-    unless the SERVER's `debug` setting is on, so every call also goes to debug_log, like every
-    tool call while that setting is on, and to the server log. Writes and
-    DDL are refused, the query runs in a READ ONLY transaction, and the result is capped."""
+    """Admin only: run raw SQL against the Kovault database. This is full database access. The query
+    runs as the database owner and can read or change anything, settings and every page included.
+    Use it to try retrieval the fixed tools do not express. A filter refuses the common write words
+    and the query starts in a read only transaction, but that only guards against mistakes: it
+    does not stop a function with side effects, so it is not a security limit. Off unless the
+    SERVER's `debug` setting is on, so every call also goes to debug_log, like every tool call
+    while that setting is on, and to the server log. The result is capped."""
     # The gate is server-side (B2). It used to be the plugin's PreToolUse hook, which a non-plugin
-    # client simply does not run: read-only-ness was enforced here, but whether the tool could be
+    # client simply does not run: the write filter was enforced here, but whether the tool could be
     # called at all was decided by the caller. A gate the caller controls is not a gate.
     # Fail closed: ONLY the JSON boolean `true` opens this. Not truthiness — every other setting
     # in this table is an object, so an admin reaching for the familiar shape and writing

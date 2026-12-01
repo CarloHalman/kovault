@@ -28,7 +28,7 @@ Change the user's **local** Kovault config (per-user, on this machine).
    server logs the call itself (tool, inputs, result, **token cost**, server time) when its own
    `debug` setting is on, and the text joins that row. If the user is toggling debug, confirm on or
    off explicitly; it stays off unless they ask for it.
-   The raw read-only `sql` tool does not depend on this flag: the server opens it only when its own
+   The raw `sql` tool does not depend on this flag: the server opens it only when its own
    `debug` setting is on and only for a token with the `admin` right. Turning debug on here does not
    unlock `sql`.
 

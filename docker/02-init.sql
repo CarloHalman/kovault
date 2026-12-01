@@ -28,7 +28,7 @@ INSERT INTO settings (key, value) VALUES
   -- `enabled` and `poll_seconds` work. `batch` and `max_retries` are still stored but do nothing:
   -- the worker sends one row per request.
   ('embed_worker',   '{"enabled": true, "poll_seconds": 3, "batch": 8, "max_retries": 3}'),
-  -- Server-side gate for the raw read-only `sql` tool (B2). OFF by default: it is a debugging
+  -- Server-side gate for the raw `sql` tool (B2). OFF by default: it is a debugging
   -- aid, and the gate has to live here rather than in a client hook a non-plugin caller skips.
   ('debug',          'false')
 ON CONFLICT (key) DO NOTHING;
