@@ -6,6 +6,38 @@ with the steps an upgrade needs. Read every section between your version and the
 Before 1.6.0 the plugin and the server were two repositories with their own version numbers. Their
 history follows below, plugin first.
 
+## 1.7.1
+
+### Upgrade steps
+
+- Rebuild the server image and recreate the database container: `docker compose up --build -d` in
+  `docker/`. No schema change and no migration. The new `embedding.query_timeout` setting is
+  optional: a database without the key uses 24 seconds.
+- Bundled embedder on an NVIDIA GPU: the default compose file in `embedding/` no longer reserves the
+  GPU. Add the GPU file to every `docker compose` command in that folder:
+  `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d`. Without it, the next
+  `up -d` recreates the embedder on the CPU. Hosts without a GPU change nothing.
+- Update the plugin and the server together.
+
+### What you notice
+
+- The bundled embedder starts on a machine without an NVIDIA GPU.
+- The first start of an empty database no longer logs connection refused lines from `kovault-mcp`.
+- A lookup waits 24 seconds for the embedder instead of 12 before it ranks without the vector.
+- The README and the server install guide say what the first start downloads.
+
+### Fixed
+
+- The bundled embedder runs on the CPU by default. The GPU reservation moved to
+  `embedding/docker-compose.gpu.yml`, used with one extra `-f` flag.
+- The database health check runs over TCP, so `kovault-mcp` starts only after the first boot has
+  finished.
+
+### Changed
+
+- The time a lookup waits for the vector of its query is the setting `embedding.query_timeout`,
+  default 24 seconds. The janitor's `embedding` argument checks and sets it.
+
 ## 1.7.0
 
 ### Upgrade steps
