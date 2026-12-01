@@ -42,7 +42,7 @@ def test_row_is_not_given_up_for_a_missing_model(monkeypatch):
 
 
 def test_given_up_text_calls_only_timeouts_too_slow(monkeypatch):
-    texts = []
+    texts, commits = [], []
 
     class DB:
         def connection(self):
@@ -61,12 +61,13 @@ def test_given_up_text_calls_only_timeouts_too_slow(monkeypatch):
             texts.append(params[1])
 
         def commit(self):
-            pass
+            commits.append(len(texts))
 
     ew._report(DB(), "headers", "h0", _status(400), "retry", given_up=True)
     assert "split or shorten" not in texts[0] and "HTTPStatusError" in texts[0]
     ew._report(DB(), "headers", "h1", httpx.ReadTimeout("slow"), "retry", given_up=True)
     assert "split or shorten" in texts[1]
+    assert commits == [1, 2]            # each report is committed on its own
 
 
 def test_janitor_line_does_not_blame_speed_for_other_failures(monkeypatch):
