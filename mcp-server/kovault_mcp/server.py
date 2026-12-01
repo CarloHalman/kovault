@@ -614,7 +614,7 @@ def _query_vector(text: str) -> tuple[str | None, str | None]:
     when the embedder is slow or down, so the lookup ranks by keyword, trigram and graph only."""
     try:
         return _embedder().embed(text, timeout=QUERY_EMBED_TIMEOUT), None
-    except Exception as e:                       # noqa: BLE001, any embedder trouble degrades, never fails
+    except Exception as e:                       # any embedder trouble degrades, never fails
         log.warning("lookup: query embedding skipped after %ss: %s", QUERY_EMBED_TIMEOUT, e)
         if isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout)) or (
                 isinstance(e, OSError) and not isinstance(e, httpx.HTTPError)):
@@ -856,7 +856,7 @@ def _columns_for(table: str, kind: str, build, columns: list[str] | None,
     if err and err.startswith("unknown column"):
         try:
             return _resolve_columns(kind, *build(_cols(table, refresh=True)), columns, always)
-        except Exception as e:                       # noqa: BLE001: see below
+        except Exception as e:                       # best effort, see below
             # Re-reflection is a best-effort second opinion. If it fails, the caller still gets
             # the precise "unknown column 'x'" they were always going to get; turning that into
             # a raised exception would be a worse answer than the one we already have.
