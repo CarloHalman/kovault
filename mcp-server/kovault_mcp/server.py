@@ -1054,7 +1054,7 @@ def lookup(
     scores: bool = False,
     filters: list[dict] | None = None,
     count: bool = False,
-    limit: int = 50,
+    limit: int | None = None,
     offset: int = 0,
     columns: list[str] | None = None,
 ) -> str:
@@ -1077,7 +1077,11 @@ def lookup(
     filters: PRECISE mode, exact/deterministic filtering instead of ranked search. A list of
         {column, op, value} (op in =,!=,>,<,>=,<=,ilike,in) over the FIRST table in `tables`
         (pages/headers/tasks/decisions/sources/groups). count=true returns just the total;
-        limit/offset paginate deterministically. For audits/aggregates the ranked search can't do.
+        limit/offset paginate deterministically (limit default 50). For audits/aggregates the
+        ranked search can't do.
+    limit: how many rows to return. In PRECISE mode the page size (default 50). In ranked search
+        the number of CHUNKS and of PAGES to list. Left out, the relevance cutoff decides (at most
+        9 chunks and 6 pages by default). Given, the top `limit` of each are listed. At most 200.
     columns: PRECISE mode only, which columns the listing shows, same syntax as `fetch`.
         `["+planned_start","-summary"]` adjusts the default (every entry signed) and reaches a
         column an extension added to the table; `["title","status"]` returns exactly those (every
@@ -1175,8 +1179,7 @@ def lookup(
         cand[cid]["rrf"] = score
     ranked = [(cid, cand[cid].get("rrf", 0.0)) for cid, _ in se.order_by_score(
         {cid: cand[cid].get("rrf", 0.0) for cid in cand})]
-    lc = settings["ladder_chunks"]
-    kept = se.apply_ladder(ranked, lc["r"], int(lc["floor"]), int(lc["cap"]))
+    kept = _cut_ranked(ranked, settings["ladder_chunks"], limit)
 
     sig = " | vec | kw | graph | trg" if scores else ""
     out = ["CHUNKS", f"title | kind | blurb/summary{sig} | rrf | id"]   # title first, id last
@@ -1192,7 +1195,7 @@ def lookup(
     # ---- PAGES (only when headers were searched) ----------------------------------------
     if "headers" in tables:
         out += _pages_index(
-            [c for c in cand.values() if c["kind"] == "header"], k, settings, scores)
+            [c for c in cand.values() if c["kind"] == "header"], k, settings, scores, limit)
     out.append(f"\nhits: {len(cand)}")            # total candidates before the cutoff ladder
     if vec_note:
         out.append(vec_note)
@@ -1214,7 +1217,16 @@ def _clip(text, n: int = 80) -> str:
     return cut.rstrip() + "…"
 
 
-def _pages_index(header_cands: list[dict], k: int, settings: dict, scores: bool = False) -> list[str]:
+def _cut_ranked(ranked: list[tuple], ladder: dict, limit: int | None) -> list[tuple]:
+    """Trim a ranked list. No limit: the relevance ladder from the settings (floor, ratio, cap).
+    A limit (above 0): the top `limit` entries, at most ROWS_LIMIT_CAP."""
+    if not limit:
+        return se.apply_ladder(ranked, ladder["r"], int(ladder["floor"]), int(ladder["cap"]))
+    return ranked[: max(1, min(int(limit), ROWS_LIMIT_CAP))]
+
+
+def _pages_index(header_cands: list[dict], k: int, settings: dict, scores: bool = False,
+                 limit: int | None = None) -> list[str]:
     if not header_cands:
         return ["", "PAGES", "(none)"]
     by_page_v: dict[str, list[float]] = {}
@@ -1242,8 +1254,7 @@ def _pages_index(header_cands: list[dict], k: int, settings: dict, scores: bool 
     gmap = se.dense_ranks((p, s) for p, s in g.items() if s > 0)
     rrf = se.rrf_fuse([vmap, kmap, gmap], k)   # dense-rank ties (see RRF-graph-analysis.md)
     ranked = se.order_by_score(rrf)
-    lp = settings["ladder_pages"]
-    kept = se.apply_ladder(ranked, lp["r"], int(lp["floor"]), int(lp["cap"]))
+    kept = _cut_ranked(ranked, settings["ladder_pages"], limit)
     meta = {str(r["id"]): r for r in db().query(
         "SELECT id, title, summary FROM pages WHERE id = ANY(%s)",
         ([pid for pid, _ in kept],))} if kept else {}

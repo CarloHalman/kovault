@@ -30,6 +30,8 @@ history follows below, plugin first.
 
 - Editing a `todo` task's title or description no longer moves it to `doing`. A task's status
   changes only when the write sets `status:`.
+- `lookup` now honours its `limit` argument for the ranked chunk and page lists, up to 200. Without
+  `limit` it returns at most 9 chunks and 6 pages as before.
 - The bundled embedder runs on the CPU by default. The GPU reservation moved to
   `embedding/docker-compose.gpu.yml`, used with one extra `-f` flag.
 - The database health check runs over TCP, so `kovault-mcp` starts only after the first boot has
