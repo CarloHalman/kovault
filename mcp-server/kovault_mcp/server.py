@@ -1626,9 +1626,19 @@ def snippet(requests: list[dict]) -> str:
     return "\n".join(out).rstrip() if out else "(no snippet matches)"
 
 
+# The tables `rows` may read: the vault's own, as 01-schema.sql makes them. A name outside this set
+# is refused before any lookup, so a caller cannot read a Postgres system table by naming it.
+_ROWS_TABLES = frozenset({
+    "entities", "groups", "group_links", "sources", "decisions", "edits", "tasks",
+    "task_dependencies", "pages", "headers", "header_sources", "links", "janitor_reports",
+    "settings", "debug_log"})
+_ROWS_ADMIN_TABLES = frozenset({"debug_log"})    # holds what users asked and what the model said
+
+
 @mcp.tool(annotations={"readOnlyHint": True})
 def rows(table: str, where: list[dict] | None = None, limit: int = 50) -> str:
-    """Backup path: raw read of ANY table (incl. edits / janitor_reports). where: a LIST of
+    """Backup path: raw read of the vault's own tables (incl. edits / janitor_reports / settings;
+    debug_log needs the admin right; Postgres system tables are refused). where: a LIST of
     {column, op, value} filters (op whitelist = != > < >= <= ilike in), hard limit cap. Never
     returns embedding/vector columns (too large to print). Every call goes to the server log, and
     to debug_log while the server's debug setting is on, so future tool upgrades can learn where
@@ -1636,6 +1646,13 @@ def rows(table: str, where: list[dict] | None = None, limit: int = 50) -> str:
     entities prefer `lookup(filters=[...], count=...)` (precise mode); use `rows` only for tables
     lookup can't reach (edits / janitor_reports / settings / debug_log). Never write SQL."""
     table = _norm_table(table)
+    if table not in _ROWS_TABLES:
+        return f"(unknown table {table})"
+    if table in _ROWS_ADMIN_TABLES:
+        token = _caller_token()
+        if token is not None and not token.allows(tk.ADMIN):
+            return (f"(the {table} table needs the admin right: this token ({token.label}) has "
+                    f"{token.describe()})")
     cols = _cols(table)
     if not cols:
         return f"(unknown table {table})"

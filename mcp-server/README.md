@@ -11,7 +11,7 @@ calls these tools and the server does the SQL, embedding, RRF, link parsing and 
 | `lookup` | read | Hybrid vector + BM25 + trigram + graph search, RRF fusion, cutoff ladder; CHUNKS + PAGES + page-outline; group filters. |
 | `fetch` | read | Full page / chunk / task / decision / source / group. |
 | `snippet` | read | id/title/summary (or blurb) for expanding links. `ids`/`titles` are LISTS. |
-| `rows` | read | Backup raw read of any table (op whitelist, hard limit, every call logged). |
+| `rows` | read | Backup raw read of the vault's own tables (op whitelist, hard limit, every call logged). `debug_log` needs the `admin` right. |
 | `sql` | admin | Debug-only raw SQL with full database access (gated on debug mode, every call logged). |
 | `write` | write | Unified create / update / trash for every entity via `---`-fenced blocks; embeds, parses links, page-rename cascade, appends contributors, logs edits. Also reconciles group members, task blockers, header sources and group archive from the block. |
 | `janitor` | write | Maintenance: diagnose (bare, includes an embedder check) + `-lint` / `-dedupe` / `-embed` / `-relink` / `-normalize-people`. Its `embedding` argument changes the embedding setting after the same check and needs the `admin` right. |
