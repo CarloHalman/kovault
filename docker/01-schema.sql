@@ -1,8 +1,7 @@
 -- Kovault database schema — PostgreSQL DDL (canonical)
 --
 -- Target: PostgreSQL 16 + pgvector + pg_search. Apache AGE was dropped in
---   favour of a recursive CTE over `links` (≤3 hops == the hop-decay cap). To re-add AGE:
---   uncomment the age lines here and in 02-init.sql, and switch the DB image (see README).
+--   favour of a recursive CTE over `links` (≤3 hops == the hop-decay cap).
 -- Ids: gen_random_uuid() (PG16 built-in). Time-ordering comes from created_at, not the uuid.
 -- Container load order: 01-schema.sql (this file), then 02-init.sql (settings seed) — see docker-compose.yml.
 --
