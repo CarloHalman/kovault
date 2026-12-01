@@ -585,8 +585,19 @@ def _bm25_terms(terms: list[str]) -> str:
 
 # How long a ranked lookup waits for the embedder to embed its query. The embedder is shared with
 # the background worker; when it is busy, search goes on without the vector signal instead of
-# hanging until the MCP client gives up.
-QUERY_EMBED_TIMEOUT = 12.0
+# hanging until the MCP client gives up. The `embedding.query_timeout` setting overrides it, and
+# a database without that key uses this default.
+QUERY_EMBED_TIMEOUT = 24.0
+
+
+def _query_embed_timeout() -> float:
+    """Seconds a lookup waits for the query vector: the `embedding.query_timeout` setting, or
+    QUERY_EMBED_TIMEOUT when the key is missing or unusable."""
+    try:
+        t = float(db().settings()["embedding"].get("query_timeout", QUERY_EMBED_TIMEOUT))
+    except Exception:                            # a bad setting must not break a lookup
+        return QUERY_EMBED_TIMEOUT
+    return t if t > 0 else QUERY_EMBED_TIMEOUT
 
 
 def _safe_url(url, fallback: str = "an unreadable address") -> str:
@@ -610,18 +621,19 @@ def _embedding_endpoint() -> str:
 
 
 def _query_vector(text: str) -> tuple[str | None, str | None]:
-    """Embed a lookup query within QUERY_EMBED_TIMEOUT. Returns (vector, None), or (None, note)
+    """Embed a lookup query within the query timeout. Returns (vector, None), or (None, note)
     when the embedder is slow or down, so the lookup ranks by keyword, trigram and graph only."""
+    limit = _query_embed_timeout()
     try:
-        return _embedder().embed(text, timeout=QUERY_EMBED_TIMEOUT), None
+        return _embedder().embed(text, timeout=limit), None
     except Exception as e:                       # any embedder trouble degrades, never fails
-        log.warning("lookup: query embedding skipped after %ss: %s", QUERY_EMBED_TIMEOUT, e)
+        log.warning("lookup: query embedding skipped after %ss: %s", limit, e)
         if isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout)) or (
                 isinstance(e, OSError) and not isinstance(e, httpx.HTTPError)):
             # a DNS or connection failure: say so, instead of the raw "Name or service not known"
             return None, (f"note: the embedding service is unreachable ({_embedding_endpoint()}); "
                           "ranked by keyword, trigram and graph only")
-        return None, (f"note: the embedder did not answer within {QUERY_EMBED_TIMEOUT:g}s; "
+        return None, (f"note: the embedder did not answer within {limit:g}s; "
                       "ranked by keyword, trigram and graph only")
 
 
@@ -1073,7 +1085,7 @@ def lookup(
 
     Rules of use: search before answering, never from memory. A thin result does not mean "not
     there": retry another surface form (Foo-Viewer / foo viewer) and the other language. A `note:`
-    line in the result means the embedder did not answer within 12 seconds, so the ranking used
+    line in the result means the embedder did not answer within 24 seconds, so the ranking used
     keywords, trigrams and links only: weaker, retry later. Exact lists and counts: `filters` with
     `count=true`, not `rows` or `sql`; list groups with `tables=["groups"], filters=[]`.
     `groups_include` filters in precise mode too; an include that resolves to no group returns
@@ -2581,7 +2593,7 @@ _JANITOR_FLAGS = {"lint", "dedupe", "embed", "relink", "normalize-people"}
 # limit leaves room for a model that has to load first.
 EMBED_PROBE_TEXT = "kovault dimension probe"
 EMBED_PROBE_TIMEOUT = 60.0
-_EMBEDDING_KEYS = {"endpoint", "model", "dims", "timeout"}
+_EMBEDDING_KEYS = {"endpoint", "model", "dims", "timeout", "query_timeout"}
 
 
 def _vector_width() -> int | None:
@@ -2660,11 +2672,15 @@ def _set_embedding(change: dict) -> tuple[list[str], dict | None]:
     new = {**current, **{k: v for k, v in change.items() if v not in (None, "")}}
     try:
         new["dims"] = int(new["dims"])
-        if "timeout" in new:
-            new["timeout"] = float(new["timeout"])
+        for key in ("timeout", "query_timeout"):
+            if key in new:
+                new[key] = float(new[key])
     except (TypeError, ValueError):
-        return ["Embedding setting NOT changed: dims must be a whole number and timeout a number "
-                "of seconds."], None
+        return ["Embedding setting NOT changed: dims must be a whole number, and timeout and "
+                "query_timeout numbers of seconds."], None
+    if any(new.get(k, 1) <= 0 for k in ("timeout", "query_timeout")):
+        return ["Embedding setting NOT changed: timeout and query_timeout must be more than 0 "
+                "seconds."], None
     if not 0 < new["dims"] <= MAX_EMBED_DIMS:
         return [f"Embedding setting NOT changed: dims must be between 1 and {MAX_EMBED_DIMS}, the "
                 f"limit of the vector index, and {new['dims']} is not."], None
@@ -2697,7 +2713,8 @@ def janitor(flags: list[str] | None = None, embedding: dict | None = None) -> st
     """Kovault maintenance. Bare (no flags) = diagnose only: run checks, write a janitor_reports
     row, change nothing. The checks include the embedder: it is asked to embed one short string,
     and the report says whether it answered and whether its vector width fits the database.
-    embedding: change the `embedding` server setting, any of {endpoint, model, dims, timeout}; the
+    embedding: change the `embedding` server setting, any of {endpoint, model, dims, timeout,
+    query_timeout}; the
     rest keeps its value. The new setting is checked first the same way and stored only when it
     works. Needs a token with the admin right. A model change is refused once rows are embedded.
     Flags opt into work: -lint (renumber header indexes + prune redundant

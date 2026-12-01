@@ -31,9 +31,12 @@ See `docker/.env.example` and [`mcp-server/README.md`](../mcp-server/README.md#t
 The `embedding` and `embed_worker` rows of the `settings` table, see
 [`embedding/README.md`](../embedding/README.md).
 
-- `embedding` holds the endpoint, the model, the dims and `embedding.timeout`, the seconds one
-  embed request may take (default 300). Change it with the `janitor` tool's `embedding` argument,
-  which checks it first and needs a token with the `admin` right.
+- `embedding` holds the endpoint, the model, the dims, `embedding.timeout` and
+  `embedding.query_timeout`. `timeout` is the seconds one embed request may take (default 300).
+  `query_timeout` is the seconds a lookup waits for the vector of its query (default 24); after
+  that the lookup ranks by keywords, trigrams and links only and says so in a `note:` line. A
+  database without the `query_timeout` key uses 24. Change them with the `janitor` tool's
+  `embedding` argument, which checks the setting first and needs a token with the `admin` right.
 - `embed_worker`: `enabled` and `poll_seconds` work. `embed_worker.batch` and
   `embed_worker.max_retries` are still stored but do nothing: the worker always sends one row per
   request.

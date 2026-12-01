@@ -24,7 +24,7 @@ def flat(text: str) -> str:
 # description or in the resource.
 KEY_PHRASES = [
     "search before answering", "never answer from memory", "outline", "does not mean",
-    "foo-viewer", "other language", "12 seconds", "no ranking by meaning", "never write sql",
+    "foo-viewer", "other language", "24 seconds", "no ranking by meaning", "never write sql",
     "backup path only", "tables: [\"groups\"]", "ids print short", "ambiguous prefix", "never guesses",
     "[\"+extra\",\"-blurb\"]", "every entry signed", "every entry bare", "do not mix the two forms",
     "members=\"full\"|\"ids\"|\"count\"", "count=true", "groups_include", "resolves to no group",

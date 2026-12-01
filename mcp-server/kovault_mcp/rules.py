@@ -17,7 +17,7 @@ Kovault is a knowledge vault in PostgreSQL. Reach it only through these tools, n
 READ
 - Search before answering. Call lookup first, never answer from memory. Read the CHUNKS and PAGES index, then fetch what likely holds the answer. For a big page, lookup it with outline_page.
 - A thin result does not mean "not there". Retry with another surface form (Foo-Viewer, foo viewer) and in the other language before you conclude it is missing.
-- A note: line in a lookup result means the embedder did not answer in 12 seconds, so the ranking used keywords, trigrams and links, with no ranking by meaning. Treat it as weaker and retry later.
+- A note: line in a lookup result means the embedder did not answer in 24 seconds, so the ranking used keywords, trigrams and links, with no ranking by meaning. Treat it as weaker and retry later.
 - Exact lists and counts: lookup with filters and count=true (precise mode), not rows or sql. rows is the backup path only.
 - Ids print as 8 characters. A short prefix works in fetch, snippet and write. An ambiguous prefix errors, never guesses.
 - fetch before you edit a page or chunk, so the edit builds on current content.
@@ -55,7 +55,7 @@ This Kovault is a knowledge vault. Ingested knowledge lives in PostgreSQL, not i
 ## Using Kovault
 - **Search before answering.** Always `lookup` first and never answer from memory. Read the returned CHUNKS and PAGES index, then `fetch` what likely holds the answer (a whole page, a single chunk, or a task, decision or source). For a big page, ask `lookup` for its outline.
 - **A thin `lookup` result does not mean "not there".** The keyword arm does exact token matching, and a strong BM25 hit on one surface form can crowd out a cross-lingual vector hit for the same thing. Retry with another surface form (`Foo-Viewer`, `foo viewer`, `foo app viewer`) and in the other language before you conclude it is missing.
-- **A `note:` line in a `lookup` result** means the embedder did not answer within the limit (12 seconds), so the ranking used keywords, trigrams and links only, with no ranking by meaning. Treat it as weaker and retry later for the full ranking.
+- **A `note:` line in a `lookup` result** means the embedder did not answer within the limit (24 seconds by default), so the ranking used keywords, trigrams and links only, with no ranking by meaning. Treat it as weaker and retry later for the full ranking.
 - **Tools only, never SQL:** `lookup`, `fetch`, `snippet` (read) and `write` (create, update and trash every entity, including group members, task blockers, header sources and group lifecycle; see Writing below). `rows` is the backup path only, and it is logged. To list groups, use `lookup(tables: ["groups"], filters: [])` (precise mode; add a `type` or `name` filter to narrow it).
 - **Ids print short** (8 characters) and resolve everywhere: `fetch`, `snippet` and `write` all accept a short prefix back, not just the full uuid. An ambiguous prefix errors and never guesses.
 - **`columns`:** `fetch`, and `lookup` in precise mode, take a `columns` param. Omit it for the default fields. `["+extra","-blurb"]` adjusts the default (every entry signed). `["id","title","status"]` replaces it outright (every entry bare). Do not mix the two forms. A group `fetch` also takes `members="full"|"ids"|"count"` to force the roster's shape instead of the default size threshold.

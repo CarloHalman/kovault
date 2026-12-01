@@ -36,6 +36,6 @@ Change the user's **local** Kovault config (per-user, on this machine).
 
 Note: this command changes the local config only. Server settings (search tuning, the embedding)
 live on the server and are the same for every user. The embedding endpoint, model, width and
-`timeout` (seconds per embed request, default 300) change through the `janitor` tool's `embedding`
+`timeout` (seconds per embed request, default 300) and `query_timeout` (seconds a lookup waits for its query vector, default 24) change through the `janitor` tool's `embedding`
 argument: the server checks the new setting before it stores it, and it needs a token with the
 `admin` right. A bare `/mcp__kovault__janitor` run shows whether the current setting works.

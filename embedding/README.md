@@ -60,13 +60,14 @@ Set `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in `../docker/.env` **before 
 fill the `embedding` setting and the vector width. The seeded setting:
 
 ```json
-{"model": "qwen3-embedding:0.6b", "endpoint": "http://embedding:11434", "dims": 1024, "timeout": 300}
+{"model": "qwen3-embedding:0.6b", "endpoint": "http://embedding:11434", "dims": 1024, "timeout": 300, "query_timeout": 24}
 ```
 
 `endpoint` is the base URL; the server appends `/v1/embeddings`. `dims` is the width the client
 truncates to, and it must match the `halfvec(N)` in the schema. Default
 `http://embedding:11434` reaches this service over `kovault-net`, no host port involved.
-`timeout` is the seconds one embed request may take.
+`timeout` is the seconds one embed request may take. `query_timeout` is the seconds a lookup waits
+for the vector of its query before it ranks without it; a database that lacks the key uses 24.
 
 Afterwards, change it with the `janitor` tool's `embedding` argument, for example
 `embedding: {"endpoint": "http://192.0.2.5:11434"}`. The server asks the new endpoint for one vector,

@@ -25,8 +25,10 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # `timeout` is the per-request HTTP timeout for the embedding endpoint, in seconds. The worker
     # sends one row per request; a CPU-served model can need minutes for a long chunk. A row that
     # times out is passed over, retried once with a longer limit, then given up.
+    # `query_timeout` is how long a lookup waits for the vector of its query, in seconds. After that
+    # the lookup ranks without the vector and says so. A missing key means 24.
     "embedding": {"model": "qwen3-embedding:0.6b", "endpoint": "http://embedding:11434", "dims": 1024,
-                  "timeout": 300},
+                  "timeout": 300, "query_timeout": 24},
     # `enabled` and `poll_seconds` work. `batch` and `max_retries` are still stored but do
     # nothing: the worker sends one row per request.
     "embed_worker": {"enabled": True, "poll_seconds": 3, "batch": 8, "max_retries": 3},

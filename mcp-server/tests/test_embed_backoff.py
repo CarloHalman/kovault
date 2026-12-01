@@ -107,8 +107,8 @@ def test_lookup_query_falls_back_when_embedder_is_slow(monkeypatch):
 
     monkeypatch.setattr(server, "_embedder", lambda: Slow())
     vec, note = server._query_vector("anything")
-    assert vec is None and "12s" in note
-    assert seen["timeout"] == server.QUERY_EMBED_TIMEOUT == 12.0
+    assert vec is None and "24s" in note
+    assert seen["timeout"] == server.QUERY_EMBED_TIMEOUT == 24.0
 
 
 def test_janitor_lists_given_up_rows(monkeypatch):

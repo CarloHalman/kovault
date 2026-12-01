@@ -48,4 +48,4 @@ class TestUnreachableEmbedder(unittest.TestCase):
 
     def test_slow_embedder_keeps_the_timeout_note(self):
         note = self.note(httpx.ReadTimeout("busy"))
-        self.assertIn("did not answer within 12s", note)
+        self.assertIn("did not answer within 24s", note)

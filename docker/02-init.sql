@@ -22,7 +22,9 @@ INSERT INTO settings (key, value) VALUES
   -- `timeout` is the per-request HTTP timeout for the endpoint, in seconds. The worker sends one
   -- row per request; a CPU-served model can need minutes for a long chunk. A row that times out is
   -- passed over, retried once with a longer limit, then given up and listed by the janitor.
-  ('embedding',      '{"model": "__EMBED_MODEL__", "endpoint": "http://embedding:11434", "dims": __EMBED_DIMS__, "timeout": 300}'),
+  -- `query_timeout` is how long a lookup waits for the vector of its query, in seconds. After that
+  -- the lookup ranks without the vector and says so. A missing key means 24.
+  ('embedding',      '{"model": "__EMBED_MODEL__", "endpoint": "http://embedding:11434", "dims": __EMBED_DIMS__, "timeout": 300, "query_timeout": 24}'),
   -- Background embed worker. Seeded so an admin can actually see and tune it; it used to exist
   -- only as a Python fallback, which meant the knobs were invisible from the settings table.
   -- `enabled` and `poll_seconds` work. `batch` and `max_retries` are still stored but do nothing:

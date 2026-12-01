@@ -90,7 +90,8 @@ Do not guess the width from the model name: a fine-tune or a quantised variant c
 name and a different width. Step 7 has the server ask the endpoint for one vector and count it.
 
 A slow processor embedder may need a higher `embedding.timeout` (seconds, default 300), since the
-worker sends one row per request and a long chunk can take minutes. Step 7 can set it too.
+worker sends one row per request and a long chunk can take minutes. A lookup waits at most
+`embedding.query_timeout` seconds (default 24) for the vector of its query. Step 7 can set both.
 
 ## 5. Scaffold the Kovault folder
 
@@ -154,7 +155,7 @@ bare `/mcp__kovault__janitor` run lists the rows given up on.
    - **No FAILED line**: go on to step 2.
    - **Unreachable, no answer, or the wrong endpoint**: call `janitor` with
      `embedding: {"endpoint": "<url>"}` (add `"timeout": <seconds>` for a slow processor
-     embedder). The server checks the new setting the same way and stores it only when it works.
+     embedder, and `"query_timeout": <seconds>` for a slow lookup). The server checks the new setting the same way and stores it only when it works.
      Changing the setting needs a token with the `admin` right; with any other token the server
      refuses and the server's owner has to make the change.
    - **The model sends fewer numbers than the columns hold**: **refuse it and say why.** The client
