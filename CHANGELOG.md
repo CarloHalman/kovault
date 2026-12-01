@@ -28,6 +28,8 @@ history follows below, plugin first.
 
 ### Fixed
 
+- Editing a `todo` task's title or description no longer moves it to `doing`. A task's status
+  changes only when the write sets `status:`.
 - The bundled embedder runs on the CPU by default. The GPU reservation moved to
   `embedding/docker-compose.gpu.yml`, used with one extra `-f` flag.
 - The database health check runs over TCP, so `kovault-mcp` starts only after the first boot has

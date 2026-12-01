@@ -2019,43 +2019,10 @@ def _touch_contributors(cur, *, page_id: str | None, user: str) -> None:
         "WHERE id=%s", (user, user, page_id))
 
 
-# What counts as "someone is working on this", an edit to what the task SAYS. Deliberately
-# NOT priority/scope/deadline/responsible: those are triage, and a model tidying a backlog's
-# priorities during planning would otherwise mark the whole backlog in-progress. A board that lies
-# is worse than a board that is merely stale.
-_DOING_TRIGGER_COLS = {"title", "description"}
-
-
-def _auto_doing(cur, table: str, rid: str, fieldset: dict, written: set,
-                actor: str, state_only: bool) -> list[str]:
-    """Flip a `todo` task to `doing` when a person or a model edits what it says. Returns the
-    note to report, an unrequested status change the caller cannot see is a bug, not a feature.
-
-    NOT a trigger, deliberately: in the set_task_completed_at() style it would fire on EVERY
-    UPDATE and cannot see the actor, so the phase-4 backfill, `-normalize-people`, `-relink` and
-    the group archive cascade would each mass-flip a whole backlog to doing. Four gates instead:
-      actor == 'script'   every janitor pass and every scripted backfill stamps it (actor_kind)
-      state_only          a trash / revive / lifecycle flip is not work on the task
-      'status' in written the caller spoke about status, an explicit value always wins, including
-                          an explicit `status: todo` on a full fetch->edit->write round trip
-      title/description   and it must have actually CHANGED (fieldset, after the no-op drop), not
-                          merely been echoed back unaltered
-    An insert never reaches here: creating a task is not starting it."""
-    if (table != "tasks" or actor == "script" or state_only or "status" in written
-            or not _DOING_TRIGGER_COLS & set(fieldset)):
-        return []
-    cur.execute("UPDATE tasks SET status='doing' WHERE id=%s AND status='todo'", (rid,))
-    return ["status todo->doing (task edited)"] if cur.rowcount else []
-
-
-def _update_one(cur, table: str, rid: str, set_fields: dict, user: str, actor: str,
-                written: set | None = None):
-    """Update one row on an open cursor. Returns (label, warnings, notes), or None if the row was
-    missing or no valid fields were given. `written` is what the CALLER actually wrote, before
-    unchanged fields were dropped, the auto doing flip needs to tell "the block said status: todo" apart from
-    "status was never mentioned"; it defaults to set_fields, which is already the raw input for
-    every caller that does not pre-filter."""
-    written = set(written if written is not None else (set_fields or {}))
+def _update_one(cur, table: str, rid: str, set_fields: dict, user: str, actor: str):
+    """Update one row on an open cursor. Returns (label, warnings), or None if the row was
+    missing or no valid fields were given. A task's status changes only when `status` is in
+    set_fields."""
     cols = _cols(table)
     fieldset = _canon_people_fields({k: v for k, v in dict(set_fields or {}).items() if k in cols})
     if not rid or not fieldset:
@@ -2077,7 +2044,6 @@ def _update_one(cur, table: str, rid: str, set_fields: dict, user: str, actor: s
     if not row:
         return None
     row = dict(row)
-    notes = _auto_doing(cur, table, rid, fieldset, written, actor, state_only)   # auto doing flip
     if table == "pages" and "title" in fieldset:               # rename cascade: rebuild paths, mark stale
         _rename_cascade(cur, rid, fieldset["title"])
     if table == "headers" and "title" in fieldset:             # the chunk's own breadcrumb
@@ -2105,8 +2071,8 @@ def _update_one(cur, table: str, rid: str, set_fields: dict, user: str, actor: s
     elif table == "headers":
         _touch_contributors(cur, page_id=str(row.get("page_id")), user=user)
     log_edit(cur, table_name=table, row_id=rid, operation="update", edited_by=user, actor=actor,
-             changes={**fieldset, "status": "doing"} if notes else fieldset)   # the auto doing flip is history
-    return _write_label(row), warnings, notes
+             changes=fieldset)
+    return _write_label(row), warnings
 
 
 
@@ -2189,9 +2155,7 @@ def _cascade_group_archive(cur, gid: str, user: str) -> int:
     group is untouched; a task whose groups are now all archived comes along.
 
     State-only: archiving is not a content edit, so updated_at must not move and the row must not
-    look changed-this-week. The auto doing flip cannot fire here either: it lives in _update_one and this is a
-    direct UPDATE, which is deliberate: a cascade that flipped a backlog to `doing` was one of the
-    failure modes this release exists to remove.
+    look changed-this-week.
 
     Every cascaded task gets an edit row naming the group that caused it, because otherwise an
     unarchive cannot tell a task that came along for the ride from one somebody archived on
@@ -2272,7 +2236,7 @@ def _warns(ws: list[str]) -> str:
 
 def _tag(notes: list[str]) -> str:
     """Inline `[…]` note on a block's OWN line: what the caller did not ask for but got, an enum
-    value normalized, a todo task flipped to doing."""
+    value normalized."""
     return ("  [" + "; ".join(notes) + "]") if notes else ""
 
 
@@ -2406,15 +2370,13 @@ def _dispatch_block_inner(cur, p: dict, user: str, actor: str) -> str:
                 upd.pop(k, None)
             mwarns = _moved_chunk_warnings(cur, rid, fields)
         upd = _drop_unchanged(cur, table, rid, upd)
-        # `written=fields` keeps the auto doing flip honest: an echoed `status: todo` that _drop_unchanged removed
-        # as a no-op is still the caller having spoken about status.
-        res = _update_one(cur, table, rid, upd, user, actor, written=set(fields)) if upd else None
+        res = _update_one(cur, table, rid, upd, user, actor) if upd else None
         jwarns = _sync_block_junctions(cur, kind, rid, p)     # blockers / sources (gaps 2, 4)
         if res is None and not jwarns and not _has_junction(kind, p):
             return (f"revived {table} ({rid})" if revived else f"(no change: {table} {rid})") + _warns(mwarns)
         verb = "revived+updated" if revived else "updated"
         base = f"{verb} {table} {res[0]} ({rid})" if res else f"{verb} {table} ({rid})"
-        return base + _tag(notes + (res[2] if res else [])) + _warns((res[1] if res else []) + jwarns + mwarns)
+        return base + _tag(notes) + _warns((res[1] if res else []) + jwarns + mwarns)
     ins = {k: v for k, v in fields.items() if v is not None}   # let DB defaults/NULL apply on insert
     if kind == "header" and ins.get("page_id"):
         pid, err = _full_id("pages", ins["page_id"])   # page_id: may be a short prefix
@@ -2510,8 +2472,7 @@ def write(blocks: list[str]) -> str:
       `<key>_remove:` (e.g. `members_add:`, `members_remove:`) to touch only those ids; send one
       form per block, not both. Bracketed lists work (`members_add: [a, b]`); an entry that yields
       no id is reported.
-    - Editing a `todo` task's title or description moves it to `doing`. Triage-only edits (priority,
-      scope, deadline, responsible) do not, and any `status:` you write wins.
+    - A task's status changes only when you write `status:`. Editing its title or description leaves it as it is.
     - Fire-and-forget: seconds before a new/updated row is searchable via `lookup`, minutes for a
       long chunk on a slow embedder. To confirm a write, `fetch` the id, do not `lookup`.
     - Per block, not all-or-nothing: a bad block fails ALONE and every valid sibling is still
