@@ -3167,16 +3167,27 @@ async def export_download(request: Request):
 # relocate  (no-AI folder move — rewrite source-reference prefixes; used by kovault_relocate.py)
 # =======================================================================================
 
+def _under_folder(reference: str, folder: str) -> bool:
+    """Whether `reference` is the folder itself or lies inside it. The match is on a whole path
+    segment: /notes/kovault covers /notes/kovault/a.md and not /notes/kovault-old/a.md."""
+    return reference == folder or (reference.startswith(folder) and reference[len(folder)] in "/\\")
+
+
 def _relocate_source_refs(cur, old_prefix: str, new_prefix: str, user: str) -> int:
-    """Repoint every live source.reference that lived under old_prefix to new_prefix. Only the
+    """Repoint every live source.reference that lived under the old folder to the new one. Only the
     path prefix changes (reference is not an embedded field, so no re-embed). References outside
-    the Kovault folder (files you were merely pointed at) are left alone."""
-    like = old_prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    the Kovault folder (files you were merely pointed at) are left alone, and so are those of a
+    folder that only starts with the same letters."""
+    old = old_prefix.rstrip("/\\") or old_prefix
+    new = new_prefix.rstrip("/\\") or new_prefix
+    like = old.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     cur.execute("SELECT id, reference FROM sources WHERE trashed_at IS NULL AND reference LIKE %s",
                 (like,))
     n = 0
     for r in cur.fetchall():
-        newref = new_prefix + r["reference"][len(old_prefix):]
+        if not _under_folder(r["reference"], old):
+            continue
+        newref = new + r["reference"][len(old):]
         cur.execute("UPDATE sources SET reference=%s WHERE id=%s", (newref, r["id"]))
         log_edit(cur, table_name="sources", row_id=str(r["id"]), operation="update",
                  edited_by=user, actor="script", changes={"reference": "relocated"})
