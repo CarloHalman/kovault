@@ -10,6 +10,9 @@ are tagged, so `git diff v1.5.1..v1.6.0` shows everything that changed.
 
 Run these in `docker/` of your clone, in this order.
 
+Keep the compose project name `kovault` and do not use `-p`. Another name starts the stack on an
+empty database, because the data is in the volume `kovault_kovault-data`.
+
 1. Back up: `docker compose exec -T kovault-db pg_dump -U kovault -d kovault -Fc > backup.dump`
 2. Update the clone: `git pull`. Read [CHANGELOG.md](../CHANGELOG.md) for every version you skip.
 3. Rebuild and restart the stack: `docker compose up --build -d`
