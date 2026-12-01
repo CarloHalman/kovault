@@ -5,6 +5,8 @@ FROM python:3.12-slim
 
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1
+# FastMCP would ask pypi.org for a newer version at every start. The server makes no such call.
+ENV FASTMCP_CHECK_FOR_UPDATES=off
 
 COPY pyproject.toml ./
 COPY kovault_mcp ./kovault_mcp

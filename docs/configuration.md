@@ -13,6 +13,7 @@ folder and the local debug flag.
   Never tracked. The token in that file has every right.
 - Embedding model and width of a new install: `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in
   `docker/.env`, set before the first start. The width cannot change afterwards, and `/kovault:setup` does not ask for it. It can be at most 4000: a larger value is refused at install.
+- Outgoing calls: the server calls only the embedding endpoint. The image sets `FASTMCP_CHECK_FOR_UPDATES=off`, so FastMCP does not look for a newer version on pypi.org at start.
 
 ## More tokens
 
