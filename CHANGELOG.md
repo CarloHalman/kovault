@@ -14,6 +14,7 @@ history follows below, plugin first.
 - Changed: the server image turns off the FastMCP update check, so the server makes no outgoing call besides the embedding endpoint.
 - Docs: `docs/upgrading.md` starts with a numbered upgrade list, backup first.
 - Docs: the upgrade list warns to keep the compose project name `kovault`, or the stack starts on an empty database.
+- Docs: the upgrade list says the embedder stays as it is and nothing needs embedding again while model and width stay the same.
 
 ## 1.7.1
 

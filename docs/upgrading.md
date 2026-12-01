@@ -22,6 +22,9 @@ empty database, because the data is in the volume `kovault_kovault-data`.
 5. Restart the server: `docker compose restart kovault-mcp`
 6. Update the plugin to the same version as the server.
 
+The embedder is not part of an upgrade. The one you run, the bundled one or your own, stays as it
+is. Nothing needs embedding again as long as the model and the vector width stay the same.
+
 ## Restoring a backup taken before 1.5.2
 
 Dumps from 1.5.1 and earlier do not restore with a plain `pg_restore`. `f_unaccent` shipped
