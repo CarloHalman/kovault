@@ -26,8 +26,10 @@ skip the package install.
 - The default settings in `docker/02-init.sql` and in `mcp-server/kovault_mcp/db.py` must agree. A
   test checks it.
 
-## Where this repository differs from the usual rules
+## History and manifests
 
-- History before the tag `v1.6.0` does not follow the commit rules. It was made in two repositories
-  and joined with one merge commit. From `v1.6.0` on the history is a straight line.
-- The plugin files name the owner as owner and author. That is intended.
+- History before the tag `v1.6.0` was made in two repositories and joined with one merge commit, so
+  older commits do not follow the commit title rules. From `v1.6.0` on the history is a straight
+  line.
+- The manifests `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` name the
+  author on purpose.
