@@ -6,6 +6,10 @@ with the steps an upgrade needs. Read every section between your version and the
 Before 1.6.0 the plugin and the server were two repositories with their own version numbers. Their
 history follows below, plugin first.
 
+## 1.7.2
+
+- Fixed: the embedding docs name the `admin` right, not `sql`, for changing the embedding setting.
+
 ## 1.7.1
 
 ### Upgrade steps

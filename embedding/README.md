@@ -72,7 +72,7 @@ for the vector of its query before it ranks without it; a database that lacks th
 Afterwards, change it with the `janitor` tool's `embedding` argument, for example
 `embedding: {"endpoint": "http://192.0.2.5:11434"}`. The server asks the new endpoint for one vector,
 checks its width against the columns, and stores the setting only when it works. It needs a token
-with the `sql` right.
+with the `admin` right.
 
 ## Changing the model later
 
