@@ -6,6 +6,19 @@ in `mcp-server/pyproject.toml`. From 1.6.0 on both carry the same number. Read
 section between your version and the current one, not only the newest: migrations stack. Releases
 are tagged, so `git diff v1.5.1..v1.6.0` shows everything that changed.
 
+## Upgrade
+
+Run these in `docker/` of your clone, in this order.
+
+1. Back up: `docker compose exec -T kovault-db pg_dump -U kovault -d kovault -Fc > backup.dump`
+2. Update the clone: `git pull`. Read [CHANGELOG.md](../CHANGELOG.md) for every version you skip.
+3. Rebuild and restart the stack: `docker compose up --build -d`
+4. Run the `docker/migrate_<version>.sql` file of each skipped version that has one, oldest first.
+   The changelog says which. For 1.7.0:
+   `docker compose exec -T kovault-db psql -U kovault -d kovault < migrate_1.7.0.sql`
+5. Restart the server: `docker compose restart kovault-mcp`
+6. Update the plugin to the same version as the server.
+
 ## Restoring a backup taken before 1.5.2
 
 Dumps from 1.5.1 and earlier do not restore with a plain `pg_restore`. `f_unaccent` shipped

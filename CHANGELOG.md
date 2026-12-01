@@ -12,6 +12,7 @@ history follows below, plugin first.
 - Fixed: the embedding docs name the `admin` right, not `sql`, for changing the embedding setting.
 - Fixed: `/kovault:setup` no longer asks for an embedding model and width after the database exists. It shows what the server uses, and the docs say to set both in `docker/.env` before the first start.
 - Changed: the server image turns off the FastMCP update check, so the server makes no outgoing call besides the embedding endpoint.
+- Docs: `docs/upgrading.md` starts with a numbered upgrade list, backup first.
 
 ## 1.7.1
 
