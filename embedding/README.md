@@ -18,19 +18,19 @@ earlier: it asks the endpoint for one vector and reports its width against the c
 model buys discrimination on paraphrase heavy queries, not speed. The width can be at most 4000:
 the install refuses more, because the vector index cannot hold wider vectors.
 
-## Option A — an endpoint you already run
+## Option A: an endpoint you already run
 
 Any `/v1/embeddings` server. Put its URL in the `embedding` setting (see Point Kovault at it). Must be reachable
 *from inside the kovault-mcp container*: a service on `kovault-net` by name,
 `http://host.docker.internal:11434` for something on this host, or a normal URL for another box.
 
-## Option B — the bundled service
+## Option B: the bundled service
 
 The quick start in the main README runs these commands. Setup's check that a new entry becomes
 searchable fails without a working embedder, so start one before `/kovault:setup`.
 
 ```bash
-docker network create kovault-net   # once, shared with the kovault project — see ../README.md
+docker network create kovault-net   # once, shared with the kovault project, see ../README.md
                                      # -> "Create the shared network"
 cd embedding
 docker compose up -d

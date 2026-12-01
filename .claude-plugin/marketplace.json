@@ -11,7 +11,7 @@
         "url": "https://github.com/CarloHalman/kovault.git",
         "path": "plugin"
       },
-      "description": "Kovault — a knowledge vault backed by Postgres via an MCP server. Adds /kovault:setup /kovault:settings /kovault:export and three hooks (SessionStart, UserPromptSubmit, PostToolUse). The server adds /mcp__kovault__update, /mcp__kovault__ingest, /mcp__kovault__janitor and /mcp__kovault__help. Connect it to your Kovault backend with /kovault:setup."
+      "description": "Kovault: a knowledge vault backed by Postgres via an MCP server. Adds /kovault:setup /kovault:settings /kovault:export and three hooks (SessionStart, UserPromptSubmit, PostToolUse). The server adds /mcp__kovault__update, /mcp__kovault__ingest, /mcp__kovault__janitor and /mcp__kovault__help. Connect it to your Kovault backend with /kovault:setup."
     }
   ]
 }
