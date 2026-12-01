@@ -65,12 +65,12 @@ _OTHER_TOOL: dict[str, str] = {}
 # Auto-derived: any FIELD_MAP entry whose column differs from its template key.
 _RENAME_HINTS = {kind: {col: key for key, col in m.items() if col != key}
                  for kind, m in FIELD_MAP.items()}
-# Wrong spellings models reach for, since `type:` is already the kind marker (issue 30).
+# Wrong spellings models reach for, since `type:` is already the kind marker.
 _RENAME_HINTS["group"].update({"group_type": "grouptype", "kind": "grouptype"})
 _RENAME_HINTS["source"].update({"source_type": "sourcetype", "kind": "sourcetype"})
 
 
-# Wrong names agents actually type (issue 76) -> the keys they may have meant, first one that is
+# Wrong names agents actually type -> the keys they may have meant, first one that is
 # a writable key of the kind wins. Hints only: none of these names is accepted.
 _COMMON_MISTAKES = {
     "summary": ["description"], "desc": ["description"], "details": ["description"],
@@ -218,7 +218,7 @@ def _split(text: str) -> tuple[list[str], str]:
 
 
 def _count_extra_templates(body: str) -> int:
-    """Concatenated-template guard (bug #1). Every rendered template leads its frontmatter with a
+    """Concatenated-template guard. Every rendered template leads its frontmatter with a
     `type:` line, so a `---` fence inside `body` whose next non-blank line is a `type:` key marks
     another `---`-fenced template joined into this one array element — `_split` only parses the
     first, and the rest would be silently swallowed into this body and lost. Counts those; a plain

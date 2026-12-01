@@ -447,7 +447,7 @@ def _convert_obsidian(cur, from_id: str, table: str, text_col: str, text: str) -
 
 def _expand_short_links(cur, from_id: str, table: str, text_col: str, text: str) -> tuple[str, list[str]]:
     """Rewrite every `[label](kind:prefix)` whose prefix is a short id into the full uuid, and
-    persist the result, so the link graphs (issue 42). A prefix that matches no live row or
+    persist the result, so the link graphs hold full ids. A prefix that matches no live row or
     several rows stays as typed, with a warning. A rewrite that would overflow the column cap is
     skipped, like the Obsidian conversion."""
     if not text or not SHORT_LINK_RE.search(text):
@@ -1391,7 +1391,7 @@ def fetch(
         Omit to keep today's behaviour (labels up to 25 members, ids only above). `columns=
         ["-members"]` drops the roster entirely first; combined with that, `members` has nothing
         left to act on and is a no-op.
-    references: for `sources` only (issue 24): the shape of the `referenced by` roster, the chunks
+    references: for `sources` only: the shape of the `referenced by` roster, the chunks
         that cite the source. Omit to get the first 20 ids and a count of the rest. 'full' = every
         id, 'count' = just the number, no roster. `columns=["-referenced by"]` drops it entirely.
     id / ids: ids whose kind you do not know (or did not sort): each is looked up in every table
@@ -1401,14 +1401,14 @@ def fetch(
     Ids print short (8 characters) and a short prefix resolves everywhere; an ambiguous prefix
     errors, never guesses. Fetch before editing a page or chunk. Full rules: the resource
     kovault://rules."""
-    members = _norm_table(members)       # a double-encoding client sends '"full"' (issue 83)
+    members = _norm_table(members)       # a double-encoding client sends '"full"'
     if members not in (None, "full", "ids", "count"):
         return f"(fetch: members must be 'full', 'ids' or 'count' — got {members!r})"
     references = _norm_table(references)
     if references not in (None, "full", "count"):
         return f"(fetch: references must be 'full' or 'count', got {references!r})"
     parts: list[str] = []
-    if id or ids:                  # agents guess these: find each id's kind (issue 61)
+    if id or ids:                  # agents guess these: find each id's kind
         lists = {"page": list(pages or []), "header": list(headers or []), "task": list(tasks or []),
                  "decision": list(decisions or []), "source": list(sources or []),
                  "group": list(groups or [])}
@@ -1516,7 +1516,7 @@ def fetch(
         shown = _keep_roster("referenced by", ref_by, keep.get("source"))
         # A big book is cited by hundreds of chunks: show the first _REFERENCES_SHOWN and count the
         # rest, unless the caller asked for 'full'. 'count' leaves the line out, so the key is
-        # absent and a write-back cannot read it (issue 24).
+        # absent and a write-back cannot read it.
         more = 0
         if shown is not None and references != "full":
             more = len(shown) if references == "count" else max(0, len(shown) - _REFERENCES_SHOWN)
@@ -1795,7 +1795,7 @@ _NORM_TITLE = "lower(f_unaccent(regexp_replace(coalesce(%s,''),'[-\\s]+','','g')
 
 # A new task is called a duplicate of an existing one only above this trigram similarity. The
 # database's own cut (0.3) matched two titles that shared one phrase (sim 0.41), which is a shared
-# noun and not the same work (issue 18). Real duplicates differ by a word or two and score above it.
+# noun and not the same work. Real duplicates differ by a word or two and score above it.
 _TASK_DUP_SIM = 0.6
 
 
@@ -2068,14 +2068,14 @@ def _update_one(cur, table: str, rid: str, set_fields: dict, user: str, actor: s
     notes = _auto_doing(cur, table, rid, fieldset, written, actor, state_only)   # E5
     if table == "pages" and "title" in fieldset:               # rename cascade: rebuild paths, mark stale
         _rename_cascade(cur, rid, fieldset["title"])
-    if table == "headers" and "title" in fieldset:             # the chunk's own breadcrumb (issue 31)
+    if table == "headers" and "title" in fieldset:             # the chunk's own breadcrumb
         cur.execute("SELECT title FROM pages WHERE id=%s", (row.get("page_id"),))
         ptitle = (cur.fetchone() or {}).get("title") or ""
         cur.execute("UPDATE headers SET path=%s WHERE id=%s",
                     (f"{ptitle} > {fieldset['title']}" if fieldset["title"] else ptitle, rid))
     if table == "headers" and "body" in fieldset and "blurb" not in fieldset and row.get("blurb"):
         warnings.append("body changed but blurb did not: the blurb may be stale, and it feeds "
-                        "search, so send an updated blurb: with the body")     # issue 67
+                        "search, so send an updated blurb: with the body")
     text_field = {"headers": "body", "tasks": "description",
                   "decisions": "description", "sources": "summary"}.get(table)
     if text_field and text_field in fieldset:
@@ -2317,7 +2317,7 @@ def _sync_block_junctions(cur, kind: str, rid: str, p: dict) -> list[str]:
 
 def _moved_chunk_warnings(cur, rid: str, fields: dict) -> list[str]:
     """A chunk update drops `page_id` and `index` (moving a chunk is not supported). Say so when the
-    block asked for a different place; an echo of the stored value stays quiet (issue 81)."""
+    block asked for a different place; an echo of the stored value stays quiet."""
     asked = {k: fields[k] for k in ("page_id", "index") if fields.get(k) is not None}
     if not asked:
         return []
@@ -2421,7 +2421,7 @@ _NOT_NULL = re.compile(r'null value in column "(\w+)" of relation "\w+"')
 
 def _not_null_hint(kind: str, msg: str) -> str:
     """A raw NOT NULL error names a column the caller never typed (`type` of `groups`, when the key
-    is `grouptype:`). Say which template key is missing instead (issue 30)."""
+    is `grouptype:`). Say which template key is missing instead."""
     m = _NOT_NULL.search(msg)
     if not m:
         return msg
@@ -2434,8 +2434,8 @@ _BAD_TIMESTAMP = re.compile(r'invalid input syntax for type timestamp[\w ]*: "(.
 
 
 def _bad_timestamp_hint(p: dict, msg: str) -> str:
-    """A raw timestamp error quotes the value but not the field. Name the field and the format
-    (issue 44). Words are not parsed: they belong in a description, not in `at` or `deadline`."""
+    """A raw timestamp error quotes the value but not the field. Name the field and the format.
+    Words are not parsed: they belong in a description, not in `at` or `deadline`."""
     m = _BAD_TIMESTAMP.search(msg)
     if not m:
         return msg
@@ -2577,7 +2577,7 @@ def write(blocks: list[str]) -> str:
 
 _JANITOR_FLAGS = {"lint", "dedupe", "embed", "relink", "normalize-people"}
 
-# The embedding check (issue 133). A short string, so a model that is loaded answers fast; the
+# The embedding check. A short string, so a model that is loaded answers fast; the
 # limit leaves room for a model that has to load first.
 EMBED_PROBE_TEXT = "kovault dimension probe"
 EMBED_PROBE_TIMEOUT = 60.0
@@ -2722,7 +2722,7 @@ def janitor(flags: list[str] | None = None, embedding: dict | None = None) -> st
                       + (" `-freshness` was removed in 1.5.0 with the freshness column; page age"
                          " now lives in lifecycle + updated_at." if "freshness" in unknown else ""))
 
-    # ---- the embedding setting: change it (issue 133) ----
+    # ---- the embedding setting: change it ----
     if isinstance(embedding, str):             # a client that sends the object JSON encoded
         try:
             embedding = json.loads(embedding)
@@ -3219,7 +3219,7 @@ async def relocate_sources(request: Request):
 
 # =======================================================================================
 # page-meta  (cheap staleness probe for the fetch dedup hook of plugins before 1.7.0, F1; kept so
-#             those plugins keep working, issue 130)
+#             those plugins keep working)
 # =======================================================================================
 
 @mcp.custom_route("/page-meta", methods=["GET"])
@@ -3257,7 +3257,7 @@ async def debug_log_ingest(request: Request):
     the transcript, so the PostToolUse hook posts here the user message and the Claude text that
     led to the call, with the client's call id (`tool_use_id`) and session. The server already
     wrote the call itself (tool, inputs, result, server time) when its own debug setting is on, so
-    the text is added to that row (issue 131). With no such row, or a plugin before 1.7.0 that
+    the text is added to that row. With no such row, or a plugin before 1.7.0 that
     sends no call id, it becomes a row of its own. Gated client-side by the local `debug` flag."""
     body = await request.json() or {}
     tool = body.get("tool")
@@ -3366,7 +3366,7 @@ class _CallLog(ToolMiddleware):
 
 
 # The id Claude Code gives each tool call in the request meta. Its PostToolUse hook gets the same id,
-# so the plugin's conversation text can join the server's row of that call (issue 131).
+# so the plugin's conversation text can join the server's row of that call.
 CLIENT_CALL_ID_KEY = "claudecode/toolUseId"
 
 
@@ -3431,7 +3431,7 @@ mcp.add_middleware(_Rights())
 
 
 # =======================================================================================
-# rules and commands served by the server (issue 64): the rules no longer depend on a file in
+# rules and commands served by the server: the rules no longer depend on a file in
 # the user's vault folder, and the update/ingest/janitor/help commands need no plugin script.
 # Plain resource and prompt features only, so they work in every protocol era.
 # =======================================================================================
