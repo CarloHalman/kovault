@@ -35,15 +35,22 @@ history follows below, plugin first.
   Kovault folder, so ingest still saves originals to `sources/` and empties `_inbox/`.
 - A bare janitor run checks the embedder: whether it answers and whether its vector width fits the
   database. The janitor's new `embedding` argument changes the embedding setting after the same
-  check, for a token with the `sql` right only. Setup uses both instead of SQL.
+  check, for a token with the `admin` right only. Setup uses both instead of SQL.
 - The vault `CLAUDE.md` and `AGENTS.md` that the old plugin wrote are renamed to `CLAUDE.md.bak` and
   `AGENTS.md.bak` once, so they no longer repeat the rules. Only a file that starts with the old
   rules heading is renamed; one the user wrote is left alone.
 - `write` warns about likely mistakes and hints at the key you probably meant.
 - `fetch` shows chunk ids next to headings.
-- Several tokens, each with read, write or sql rights. The rights are tiers: write includes read,
-  and sql includes write and read.
-- The plugin `sql` gate on debug mode is gone. The server checks sql rights per token.
+- Several tokens, each with read, write or admin rights. The rights are tiers: write includes read,
+  and admin includes write and read. Admin means full database access: it opens the `sql` tool,
+  which keeps its name, and lets a token change the embedding setting.
+- The plugin `sql` gate on debug mode is gone. The server checks the admin right per token.
+- The `rows` tool reads only the vault's own tables, and `debug_log` needs the admin right.
+- The install refuses an embedding width above 4000, the limit of the vector index.
+- Relocating sources matches whole folder names and can be run again.
+- On Windows the hooks fall back to `python` when `python3` is missing.
+- The plugin no longer carries the rule about opening no reply with the nickname.
+- The bundled embedder image is pinned to a fixed version.
 - The plugin no longer refuses a repeat fetch of an unchanged page. Claude Code tells the server
   nothing about which session a call comes from, so the check could not move to the server, and
   the PreToolUse hook is gone.
@@ -76,7 +83,7 @@ history follows below, plugin first.
   slips, settings, hooks and token texts agree.
 - Docker: choose the embedding model and width at install.
 - Found testing on real data: a model that is not pulled yet no longer gives rows up as too
-  slow, token rights are tiers, so an sql token can change the embedding setting, the server reports the Kovault version, the database gets 1 GB of shared memory so
+  slow, token rights are tiers, so an admin token can change the embedding setting, the server reports the Kovault version, the database gets 1 GB of shared memory so
   a restore builds every vector index.
 - Licence: a NOTICE file names the copyright holder, the plugin folder carries LICENSE and
   NOTICE, plugin.json declares the licence, the server package names its author,
