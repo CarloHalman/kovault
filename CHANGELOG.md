@@ -50,48 +50,46 @@ history follows below, plugin first.
 
 ### Fixed
 
-Issues closed in this release:
-
-- Tokens: #127 several tokens with rights.
-- Rules: #64 rules served by the server.
-- Export: #116 check written files against the live tables, #89 order group members by id.
-- Fetch: #24 cap the referenced by list at 20, #27 show chunk sources, #122 chunk ids next to
-  headings, #61 accept `id` and `ids`, #83 strip quotes from the members value.
-- Lookup: #47 say the embedder is unreachable, #45 vector arm fills with an iterative index scan,
-  #56 hide archived chunks in the outline, #84 list real columns after an unknown column, #65 accept
-  `eq` and match uuid columns by prefix, #35 resolve a short id in `outline_page`.
-- Sql and debug: #55 logging text matches the code, #77 ignore write words in quotes and comments,
-  #71 record tool calls that raise in `debug_log`.
-- Write: #42 expand short ids in body links, #20 group name on a group update, #18 no duplicate task
-  warning on unrelated titles, #44 name the field on a bad timestamp, #67 warn when a body edit
-  leaves the blurb, #31 rebuild a chunk path when its title changes, #81 warn when an update drops
-  index, #76 hint the key meant for dropped keys, #30 explain a missing group or source type,
-  #37 drop quotes around a chunk title, #43 take the kind of a block from its id, #41 refuse a
-  trash block that changes other fields, #50 and #93 read block style lists in rosters, #94 read
-  YAML block scalars, #85 allow a `---` line inside a code fence, #86 keep a chunk body when an
+- Tokens: several tokens with rights.
+- Rules: rules served by the server.
+- Export: check written files against the live tables, order group members by id.
+- Fetch: cap the referenced by list at 20, show chunk sources, chunk ids next to
+  headings, accept `id` and `ids`, strip quotes from the members value.
+- Lookup: say the embedder is unreachable, vector arm fills with an iterative index scan,
+  hide archived chunks in the outline, list real columns after an unknown column, accept
+  `eq` and match uuid columns by prefix, resolve a short id in `outline_page`.
+- Sql and debug: logging text matches the code, ignore write words in quotes and comments,
+  record tool calls that raise in `debug_log`.
+- Write: expand short ids in body links, group name on a group update, no duplicate task
+  warning on unrelated titles, name the field on a bad timestamp, warn when a body edit
+  leaves the blurb, rebuild a chunk path when its title changes, warn when an update drops
+  index, hint the key meant for dropped keys, explain a missing group or source type,
+  drop quotes around a chunk title, take the kind of a block from its id, refuse a
+  trash block that changes other fields, read block style lists in rosters, read
+  YAML block scalars, allow a `---` line inside a code fence, keep a chunk body when an
   update omits it.
-- Server commands: #132 ingest served by the server, #133 janitor checks and sets the embedding.
-- Hooks: #130 fetch dedup removed, #131 the plugin's debug text joins the server's row.
-- Texts: #139 page fetch shows chunk ids, #140 and #141 export command names and flags, #142 debug_log
-  in rows and sql, #143 one report format, #144 no chunk path in ingest, #145 embedding README and
-  worker settings, #146 setup registers at user scope, #147 server README, #148 small tool text
-  slips, #149 settings, hooks and token texts agree.
-- Docker: #90 and #62 choose the embedding model and width at install.
-- Found testing on real data: #155 a model that is not pulled yet no longer gives rows up as too
-  slow, #156 token rights are tiers, so an sql token can change the embedding setting, #158 the server reports the Kovault version, #159 the database gets 1 GB of shared memory so
+- Server commands: ingest served by the server, janitor checks and sets the embedding.
+- Hooks: fetch dedup removed, the plugin's debug text joins the server's row.
+- Texts: page fetch shows chunk ids, export command names and flags, debug_log
+  in rows and sql, one report format, no chunk path in ingest, embedding README and
+  worker settings, setup registers at user scope, server README, small tool text
+  slips, settings, hooks and token texts agree.
+- Docker: choose the embedding model and width at install.
+- Found testing on real data: a model that is not pulled yet no longer gives rows up as too
+  slow, token rights are tiers, so an sql token can change the embedding setting, the server reports the Kovault version, the database gets 1 GB of shared memory so
   a restore builds every vector index.
-- Licence: #150 a NOTICE file names the copyright holder, #151 the plugin folder carries LICENSE and
-  NOTICE, #152 plugin.json declares the licence, #153 the server package names its author, #154
+- Licence: a NOTICE file names the copyright holder, the plugin folder carries LICENSE and
+  NOTICE, plugin.json declares the licence, the server package names its author,
   THIRD-PARTY-LICENSES covers the base images and transitive dependencies.
-- Plugin: #95 no false warning at SessionStart, since the port probe is gone, #115 update reports one line per write, #33 the
-  name rule no longer opens every reply, #68 a task may be in several groups, #36 field names per row
-  type, #10 three 1.5.2 behaviours documented, #9 documentation address as bind example, #8 setup
-  uses paths of this repository, #7 document `embedding.timeout`, #6 embed worker failure handling
-  in setup, #5 no promise of seconds before a row is searchable, #4 explain the lookup `note:`
-  line, #2 janitor help covers relink and normalize, #1 and #3 janitor help covers rows the worker
-  gave up on, #134 setup points at this repository, #135 the README diagram puts the rules on the
-  server, #136 the export 401 message names the real token places, #137 the relocate script sends
-  the token, #138 the settings command no longer explains server settings by SQL.
+- Plugin: no false warning at SessionStart, since the port probe is gone, update reports one line per write, the
+  name rule no longer opens every reply, a task may be in several groups, field names per row
+  type, three 1.5.2 behaviours documented, documentation address as bind example, setup
+  uses paths of this repository, document `embedding.timeout`, embed worker failure handling
+  in setup, no promise of seconds before a row is searchable, explain the lookup `note:`
+  line, janitor help covers relink and normalize, janitor help covers rows the worker
+  gave up on, setup points at this repository, the README diagram puts the rules on the
+  server, the export 401 message names the real token places, the relocate script sends
+  the token, the settings command no longer explains server settings by SQL.
 
 ## 1.6.0
 
@@ -399,7 +397,7 @@ interface as it was before.
 | `trashed` | `trashed: true` — tri-state now: omit leaves trash state alone, `true` trashes, an explicitly *empty* `trashed:` line revives. Works identically on every entity, not just pages. |
 | group `archived_at` set | `lifecycle: archived` on the group |
 
-Any client still sending `freshness:` breaks functionally, not loudly (see breaking-change #1
+Any client still sending `freshness:` breaks functionally, not loudly (see breaking change 1
 above) — switch it to `lifecycle:`/`trashed:`.
 
 **6. Exports.** Anything parsing an OKF export bundle needs updating: exported frontmatter
