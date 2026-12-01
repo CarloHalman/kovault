@@ -101,8 +101,9 @@ The plugin and the server now live in one repository and share one version numbe
   existing install updates as usual.
 - Server: rebuild the `kovault-mcp` image from this repository: `docker compose up --build -d` in
   `docker/`. No schema change and no migration.
-- If you cloned `kovault-backend`, clone this repository instead. The server folders `mcp-server/`,
-  `docker/` and `embedding/` sit at its root, with the same contents as before.
+- If you cloned the former separate server repository, clone this repository instead. The server
+  folders `mcp-server/`, `docker/` and `embedding/` sit at its root, with the same contents as
+  before.
 
 ### Fixed
 
@@ -134,10 +135,9 @@ The plugin and the server now live in one repository and share one version numbe
 
 ### 1.5.0
 
-This file covers the `kovault` (plugin) half of the release. The
-backend's half, including the schema migration and the tool removals this plugin's docs now
-describe, is `kovault-backend`'s own `CHANGELOG.md` — read it too if you run the backend
-yourself.
+This section covers the plugin half of the release. The server half, including the schema
+migration and the tool removals this plugin's docs now describe, is under 1.5.0 in Server history
+before 1.6.0, below. Read it too if you run the server yourself.
 
 #### Breaking / requires action
 
@@ -156,13 +156,13 @@ yourself.
   one-line stderr note that distinguishes a 401 from silence. No path ever prints the token.
 - **Five backend tools are gone:** `insert`, `update`, `delete`, `group`, `link`. Everything they
   did now goes through `write`. The backend-side steps (schema migration, network, port exposure)
-  aren't part of this plugin — `kovault-backend`'s `CHANGELOG.md` carries the full migration.
+  aren't part of this plugin: 1.5.0 in Server history before 1.6.0, below, carries the full migration.
 - **Templates rewritten for the 1.5.0 schema.** `CLAUDE.md`/`AGENTS.md` no longer describe
   `freshness`/hot-warm-cold, a group's `archived:` key, an all-or-nothing write, or a `scope`
   enum. In their place: tri-state `trashed:`/revive, `lifecycle:`, group `status`, the
   `_add:`/`_remove:` roster deltas, the `columns:` parameter, group member modes, and short ids.
   If you've customized your own copies of these templates off the old ones, diff against the new
-  versions — the conversion table lives in `kovault-backend`'s `CHANGELOG.md`.
+  versions — the conversion table lives in 1.5.0 in Server history before 1.6.0, below.
 - **`-freshness` is gone** from the janitor command, its argument hint, the help listing and the
   top-level README — the backend column it recomputed no longer exists. An unrecognized janitor
   flag is now reported by name with the list of valid ones, instead of quietly running a bare
@@ -276,8 +276,8 @@ literally. No code or schema change; the server is identical to 1.5.0.
 
 ### 1.5.0
 
-This file covers the `kovault-backend` half of the release. The plugin's half is `kovault`'s
-own `CHANGELOG.md`.
+This section covers the server half of the release. The plugin half is under 1.5.0 in Plugin
+history before 1.6.0, above.
 
 #### Breaking changes
 
