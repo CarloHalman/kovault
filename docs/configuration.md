@@ -8,7 +8,7 @@ folder and the local debug flag.
 
 ## Server
 
-- Ports: `KOVAULT_BIND` in `docker/.env` (default `127.0.0.1`).
+- Ports: `KOVAULT_BIND` in `docker/.env` (default `127.0.0.1`) for the MCP port 8000, and `KOVAULT_DB_BIND` (default `127.0.0.1`) for the database port 5433.
 - Secrets: `docker/secrets/kovault_db_password.txt` and `docker/secrets/kovault_auth_token.txt`.
   Never tracked. The token in that file has every right.
 - Embedding model and width of a new install: `KOVAULT_EMBED_MODEL` and `KOVAULT_EMBED_DIMS` in

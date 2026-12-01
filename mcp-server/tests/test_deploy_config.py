@@ -68,11 +68,12 @@ class TestExposure(unittest.TestCase):
     def published(self, path: Path) -> list[str]:
         return [p for svc in compose(path)["services"].values() for p in (svc.get("ports") or [])]
 
-    def test_every_published_port_binds_to_kovault_bind(self):
+    def test_every_published_port_binds_to_its_own_setting(self):
         ports = self.published(DOCKER / "docker-compose.yml")
         self.assertTrue(ports)
         for p in ports:
-            self.assertTrue(str(p).startswith("${KOVAULT_BIND:-127.0.0.1}:"), p)
+            var = "KOVAULT_DB_BIND" if ":5433:" in str(p) else "KOVAULT_BIND"
+            self.assertTrue(str(p).startswith("${" + var + ":-127.0.0.1}:"), p)
 
     def test_the_default_is_loopback(self):
         for p in self.published(DOCKER / "docker-compose.yml"):
@@ -84,7 +85,9 @@ class TestExposure(unittest.TestCase):
         self.assertEqual(self.published(EMBEDDING / "docker-compose.yml"), [])
 
     def test_the_env_example_ships_loopback(self):
-        self.assertIn("KOVAULT_BIND=127.0.0.1", (DOCKER / ".env.example").read_text())
+        text = (DOCKER / ".env.example").read_text()
+        self.assertIn("KOVAULT_BIND=127.0.0.1", text)
+        self.assertIn("KOVAULT_DB_BIND=127.0.0.1", text)
 
 
 class TestEmbedderRunsOnCpuByDefault(unittest.TestCase):

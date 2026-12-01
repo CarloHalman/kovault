@@ -75,6 +75,10 @@ from another machine, set `KOVAULT_BIND` in `.env` to one interface address (a V
 is far better than `0.0.0.0`), and set an auth token first. Past loopback, anyone who can route to
 the port can read and write the whole vault and download it as a zip.
 
+`KOVAULT_BIND` opens only the MCP port (8000). The database port (5433) stays on this machine
+unless `KOVAULT_DB_BIND` says otherwise. Set that only to reach Postgres from another machine,
+which skips the token rights and sends data unencrypted.
+
 ## 5. Build and run
 
 ```bash

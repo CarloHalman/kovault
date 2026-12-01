@@ -8,6 +8,7 @@ history follows below, plugin first.
 
 ## 1.7.2
 
+- Fixed: `KOVAULT_BIND` opens only the MCP port. The database port 5433 has its own setting, `KOVAULT_DB_BIND`, which stays on `127.0.0.1` by default. Upgrade: whoever reaches port 5433 from another machine today must set `KOVAULT_DB_BIND` in `docker/.env`.
 - Fixed: the embedding docs name the `admin` right, not `sql`, for changing the embedding setting.
 - Fixed: `/kovault:setup` no longer asks for an embedding model and width after the database exists. It shows what the server uses, and the docs say to set both in `docker/.env` before the first start.
 - Changed: the server image turns off the FastMCP update check, so the server makes no outgoing call besides the embedding endpoint.
